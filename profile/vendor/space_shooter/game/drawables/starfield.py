@@ -1,0 +1,81 @@
+"""Animated starfield background."""
+
+import random
+from typing import TYPE_CHECKING, TypedDict
+
+from PIL import ImageDraw
+
+from ...constants import NUM_WEEKS, SHIP_POSITION_Y, STAR_SPEED_MIN, STAR_SPEED_MAX
+from .drawable import Drawable
+
+if TYPE_CHECKING:
+    from ..render_context import RenderContext
+
+class Star(TypedDict):
+    x: float
+    y: float
+    brightness: float
+    size: int
+    speed: float
+
+
+class Starfield(Drawable):
+    """Animated starfield background with slowly moving stars."""
+
+    def __init__(self) -> None:
+        """Initialize the starfield with random stars."""
+        self.stars: list[Star] = []
+        # Generate about 100 stars across the play area
+        for _ in range(100):
+            # Random position across the entire grid area
+            x = random.uniform(-2, NUM_WEEKS + 2)
+            y = random.uniform(-2, SHIP_POSITION_Y + 4)
+            # Brightness: 0.2 to 1.0 (dimmer stars for depth)
+            brightness = random.uniform(0.2, 1.0)
+            # Size: 1-2 pixels
+            size = random.choice([1, 1, 1, 2])  # More 1-pixel stars
+            # Speed: slower for dimmer (farther) stars (in cells per second)
+            speed = STAR_SPEED_MIN + (brightness * (STAR_SPEED_MAX - STAR_SPEED_MIN))
+            self.stars.append(
+                {"x": x, "y": y, "brightness": brightness, "size": size, "speed": speed}
+            )
+
+    def animate(self, delta_time: float) -> None:
+        """Move stars downward, wrapping around when they go off screen.
+
+        Args:
+            delta_time: Time elapsed since last frame in seconds.
+        """
+        for star in self.stars:
+            star["y"] += star["speed"] * delta_time
+
+            # Wrap around: if star goes below the screen, move it back to the top
+            if star["y"] > SHIP_POSITION_Y + 4:
+                star["y"] = -2
+                # Randomize x position when wrapping for variety
+                star["x"] = random.uniform(-2, NUM_WEEKS + 2)
+
+    def draw(self, draw: ImageDraw.ImageDraw, context: "RenderContext") -> None:
+        """Draw all stars at their current positions."""
+        for star in self.stars:
+            star_x = star["x"]
+            star_y = star["y"]
+            brightness = star["brightness"]
+            size = star["size"]
+            # Convert grid position to pixel position
+            x, y = context.get_cell_position(star_x, star_y)
+
+            # Calculate star color (white with varying brightness)
+            # profile mod: tinted per theme, brightness carried by alpha (works on light backgrounds too)
+            star_color = (*context.star_color, int(255 * brightness * (1 if context.star_color == (255, 255, 255) else .55)))
+
+            # Draw star as a small rectangle or point
+            if size == 1:
+                # Single pixel star
+                draw.point([(x, y)], fill=star_color)
+            else:
+                # Slightly larger star (2x2)
+                draw.rectangle(
+                    [x, y, x + size - 1, y + size - 1],
+                    fill=star_color
+                )

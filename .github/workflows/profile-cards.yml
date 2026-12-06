@@ -1,5 +1,10 @@
-# Re-renders the custom SVG cards (hero, about, off-screen, stack, connect, footer + link tiles)
-# with fresh public numbers. Commits only when something actually changed.
+# Re-renders everything the README shows, from public GitHub data, inside this repo:
+#   profile/render.py   → waves, hero, chat, ID card, photos, stack, hardware schematic,
+#                          Contribution City, language aquarium (Node runs the vendored
+#                          profile/vendor/fish-tank), connect, footer + link tiles
+#   profile/shooter.py  → the contribution space shooter (vendored profile/vendor/space_shooter)
+# No third-party Actions or image services: only checkout/setup actions from GitHub itself.
+# Output is deterministic, so it commits only when the public numbers actually changed.
 name: Profile cards
 
 on:
@@ -10,6 +15,8 @@ on:
     branches: [main]
     paths:
       - "profile/render.py"
+      - "profile/shooter.py"
+      - "profile/vendor/**"
       - "profile/icons.json"
       - "profile/fonts/**"
       - "assets/**"
@@ -18,12 +25,13 @@ permissions:
   contents: write
 
 concurrency:
-  group: profile-commit         # shared with readme-cards.yml so the two never push at once
+  group: profile-commit
   cancel-in-progress: false
 
 jobs:
   render:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -31,13 +39,20 @@ jobs:
         with:
           python-version: "3.13"
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
       - name: Install
         run: pip install -r profile/requirements.txt
 
       - name: Render cards
         run: python profile/render.py
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # only raises the REST rate limit; every number is public
+
+      - name: Render space shooter
+        run: python profile/shooter.py
 
       - name: Commit
         run: |
