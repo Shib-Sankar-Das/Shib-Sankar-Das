@@ -36,7 +36,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/idcard-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/idcard-light.svg">
-    <img alt="My lab ID badge on a swinging lanyard: photo, badge SSD-2023, a Code 39 barcode, and a badge reader listing live public GitHub stats. It flips to show the back. Click it to open my portfolio." src="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/idcard-light.svg" width="100%">
+    <img alt="My lab ID badge on a swinging lanyard: photo, badge SSD-2023, a Code 39 barcode, and a badge reader that scans it and prints a short about me: I'm a robotics and AI enthusiast who builds things end to end, from the breadboard to the browser. It flips to show the back. Click it to open my portfolio." src="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/idcard-light.svg" width="100%">
   </picture>
 </a>
 

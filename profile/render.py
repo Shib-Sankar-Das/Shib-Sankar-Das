@@ -62,6 +62,11 @@ ROLES = [
     "Web · Mobile · Computer Vision",
 ]
 BIO = "I build robots, IoT gadgets and AI-powered apps, from the breadboard to the browser."
+ABOUT = (  # printed by the badge reader on the ID card (wrapped to fit; at most 7 lines)
+    "I'm a robotics and AI enthusiast who builds things end to end, from the breadboard to the browser. "
+    "I wire ESP32 and Arduino boards, sensors and radios into robots and IoT gadgets, and write the software "
+    "around them: computer vision, LLM-powered assistants, and web and mobile apps. Coding, hardware and tech "
+    "adventures are what I enjoy most, and I share all of it here on GitHub.")
 CHAT = [
     ("Hey! What do you build?",
      "Robots and IoT gadgets: a LoRa GPS tracker, an ESP32 smart-irrigation system and RC cars "
@@ -834,14 +839,10 @@ def code39(text, x, y, width, height, fill):
 def idcard(theme, d):
     t = THEMES[theme]
     badge_id = "SSD-" + d.get("since", "2023")
-    langs = d.get("languages") or []
-    total = sum(b for _, b in langs) or 1
-    top3 = " · ".join(f"{n} {100 * b / total:.0f}%" for n, b in langs[:3])
     c = Card("idcard", theme, 396, f"ID card: {d['name']}",
              f"A lab ID badge on a lanyard for {d['name']}, {ROLES[0]}, badge {badge_id}, that flips to show the back. "
-             f"A badge reader beside it lists live public stats: {d['public_repos']} repos, {d['stars']} stars, "
-             f"{d['followers']} followers, {d['contributions']} contributions in 12 months, top languages {top3}. "
-             f"Updated {d['updated']}. The card links to the portfolio at {PORTFOLIO}.")
+             f"A badge reader beside it scans the badge and prints a short about-me: {ABOUT} "
+             f"The card links to the portfolio at {PORTFOLIO}.")
     c.frame()
     bx, by, bw, bh = 70, 72, 220, 300
     cx = bx + bw / 2
@@ -920,25 +921,29 @@ def idcard(theme, d):
           f'<path d="M{tx} {ty + 12}a12 12 0 0 1 12-12h{tw - 24}a12 12 0 0 1 12 12v18H{tx}Z" fill="{t["border"]}" fill-opacity=".45"/>',
           *(f'<circle cx="{tx + 18 + i * 14}" cy="{ty + 15}" r="4.5" fill="{col}"/>' for i, col in enumerate((t["a3"], t["a2"], t["a4"]))),
           c.text(tx + tw / 2, ty + 19, "badge-reader", JB4, 10.5, t["muted"], "middle"))
-    ok = ("[ok] ", JB7, t["a4"])
-    lines = [
-        [("$ ", JB4, t["muted"]), (f"badge-reader --scan {badge_id}", JB4, t["text"])],
-        [ok, ("identity  ", JB4, t["muted"]), (d["name"], JB4, t["text"])],
-        [ok, ("role      ", JB4, t["muted"]), ("robotics · IoT · AI builder", JB4, t["text"])],
-        [ok, ("public    ", JB4, t["muted"]), (f"{d['public_repos']} repos · {d['stars']} stars · {d['followers']} followers", JB4, t["text"])],
-        [ok, ("activity  ", JB4, t["muted"]), (f"{d['contributions']} contributions in 12 months", JB4, t["text"])],
-        [ok, ("languages ", JB4, t["muted"]), (top3, JB4, t["text"])],
-        [ok, ("updated   ", JB4, t["muted"]), (d["updated"], JB4, t["text"])],
-        [("ACCESS GRANTED", JB7, t["a4"])],
-    ]
-    t0, step = 1.5, .38
-    for i, parts in enumerate(lines):
-        if sum(f_.width(s_, 12) for s_, f_, _ in parts) > tw - 40:
-            raise ValueError(f"reader line too long: {parts}")
-        c.add(f'<g class="ln" style="animation-delay:{t0 + i * step:.2f}s">{c.spans(tx + 20, ty + 62 + i * 29, parts, 12)}</g>')
-    granted = t0 + (len(lines) - 1) * step
+    # the scan prints a short about-me paragraph (the numbers already live in the stats cards)
+    rows, cur = [], ""
+    for word in ABOUT.split():
+        if cur and JB4.width(f"{cur} {word}", 12) > tw - 40:
+            rows.append(cur)
+            cur = word
+        else:
+            cur = f"{cur} {word}".strip()
+    rows.append(cur)
+    if len(rows) > 7:
+        raise ValueError(f"ABOUT needs {len(rows)} lines in the badge reader; it has room for 7")
+    command = [("$ ", JB4, t["muted"]), (f"badge-reader --scan {badge_id} --about", JB4, t["text"])]
+    if sum(f_.width(s_, 12) for s_, f_, _ in command) > tw - 40:
+        raise ValueError("reader command too long")
+    t0, gy = 1.5, ty + 258
+    c.add(f'<g class="ln" style="animation-delay:{t0:.2f}s">{c.spans(tx + 20, ty + 62, command, 12)}</g>')
+    for i, row in enumerate(rows):
+        c.add(f'<g class="ln" style="animation-delay:{t0 + .4 + i * .22:.2f}s">'
+              f'{c.text(tx + 20, ty + 94 + i * 21, row, JB4, 12, t["text"])}</g>')
+    granted = t0 + .4 + len(rows) * .22 + .2
+    c.add(f'<g class="ln" style="animation-delay:{granted:.2f}s">{c.spans(tx + 20, gy, [("ACCESS GRANTED", JB7, t["a4"])], 12)}</g>')
     gx = tx + 20 + JB7.width("ACCESS GRANTED", 12) + 6
-    c.add(f'<rect class="cur2" x="{gx:.1f}" y="{ty + 62 + 7 * 29 - 11}" width="7" height="13" fill="{t["a4"]}"/>')
+    c.add(f'<rect class="cur2" x="{gx:.1f}" y="{gy - 11}" width="7" height="13" fill="{t["a4"]}"/>')
     c.add(c.text(tx + tw - 18, ty + th - 14, "click the card to open the portfolio", JB4, 9.5, t["muted"], "end"))
 
     c.css(f".idb{{transform:scaleX(0)}}.idcard:hover .idf{{transform:scaleX(0)}}.idcard:hover .idb{{transform:none}}")
