@@ -1,0 +1,34 @@
+# Draws the contribution-graph snake in the Circuit Lab colours (dark + light) and publishes
+# the two SVGs to the `output` branch, which README.md reads from.
+name: Contribution snake
+
+on:
+  schedule:
+    - cron: "5 */12 * * *"      # twice a day
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/snake.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  snake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: Platane/snk/svg-only@v3
+        with:
+          github_user_name: ${{ github.repository_owner }}
+          outputs: |
+            dist/github-snake.svg?palette=github-light&color_snake=#0F766E&color_dots=#EBEDF0,#99F6E4,#2DD4BF,#0F766E,#B45309
+            dist/github-snake-dark.svg?palette=github-dark&color_snake=#2DD4BF&color_dots=#161B22,#0E4D47,#14806F,#2DD4BF,#FBBF24
+
+      - uses: crazy-max/ghaction-github-pages@v5
+        with:
+          target_branch: output
+          build_dir: dist
+          commit_message: "chore(profile): update contribution snake"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

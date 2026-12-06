@@ -1,0 +1,94 @@
+# Regenerates the GitHub Stats Extended cards (stats, top languages, 4 pinned repos) in the
+# Circuit Lab colours, dark + light, into profile/stats/. Served from this repo, so a hosting
+# outage never breaks the README. A failed fetch keeps the previous card (fail_on_error +
+# continue-on-error) instead of committing an error card.
+name: README stats cards
+
+on:
+  schedule:
+    - cron: "43 3 * * *"        # daily, 03:43 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-commit
+  cancel-in-progress: false
+
+env:
+  DARK: bg_color=0B0F14&title_color=2DD4BF&text_color=E6EDF3&icon_color=FBBF24&border_color=1F2A36&ring_color=2DD4BF&border_radius=16
+  LIGHT: bg_color=FFFFFF&title_color=0F766E&text_color=1F2328&icon_color=B45309&border_color=D0D7DE&ring_color=0F766E&border_radius=16
+  STATS: show_icons=true&include_all_commits=true&hide=stars,contribs&custom_title=GitHub%20Stats&card_width=420&line_height=30
+  LANGS: layout=compact&langs_count=6&hide=jupyter%20notebook&size_weight=0.5&count_weight=0.5&card_width=420
+  PIN: description_lines_count=2
+
+jobs:
+  cards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # ── stats ──
+      - uses: stats-organization/github-readme-stats-action@v2
+        continue-on-error: true
+        with: { card: stats, fail_on_error: true, token: "${{ secrets.GITHUB_TOKEN }}", path: profile/stats/stats-dark.svg,
+                options: "username=${{ github.repository_owner }}&${{ env.STATS }}&${{ env.DARK }}" }
+      - uses: stats-organization/github-readme-stats-action@v2
+        continue-on-error: true
+        with: { card: stats, fail_on_error: true, token: "${{ secrets.GITHUB_TOKEN }}", path: profile/stats/stats-light.svg,
+                options: "username=${{ github.repository_owner }}&${{ env.STATS }}&${{ env.LIGHT }}" }
+
+      # ── top languages ──
+      - uses: stats-organization/github-readme-stats-action@v2
+        continue-on-error: true
+        with: { card: top-langs, fail_on_error: true, token: "${{ secrets.GITHUB_TOKEN }}", path: profile/stats/top-langs-dark.svg,
+                options: "username=${{ github.repository_owner }}&${{ env.LANGS }}&${{ env.DARK }}" }
+      - uses: stats-organization/github-readme-stats-action@v2
+        continue-on-error: true
+        with: { card: top-langs, fail_on_error: true, token: "${{ secrets.GITHUB_TOKEN }}", path: profile/stats/top-langs-light.svg,
+                options: "username=${{ github.repository_owner }}&${{ env.LANGS }}&${{ env.LIGHT }}" }
+
+      # ── pinned repos (keep in sync with the Featured projects section of README.md) ──
+      - uses: stats-organization/github-readme-stats-action@v2
+        continue-on-error: true
+        with: { card: pin, fail_on_error: true, token: "${{ secrets.GITHUB_TOKEN }}", path: profile/stats/pin-LoRa-GPS-Tracker-dark.svg,
+                options: "username=${{ github.repository_owner }}&repo=LoRa-GPS-Tracker&${{ env.PIN }}&${{ env.DARK }}" }
+      - uses: stats-organization/github-readme-stats-action@v2
+        continue-on-error: true
+        with: { card: pin, fail_on_error: true, token: "${{ secrets.GITHUB_TOKEN }}", path: profile/stats/pin-LoRa-GPS-Tracker-light.svg,
+                options: "username=${{ github.repository_owner }}&repo=LoRa-GPS-Tracker&${{ env.PIN }}&${{ env.LIGHT }}" }
+      - uses: stats-organization/github-readme-stats-action@v2
+        continue-on-error: true
+        with: { card: pin, fail_on_error: true, token: "${{ secrets.GITHUB_TOKEN }}", path: profile/stats/pin-Smart-Irrigation-System-dark.svg,
+                options: "username=${{ github.repository_owner }}&repo=Smart-Irrigation-System&${{ env.PIN }}&${{ env.DARK }}" }
+      - uses: stats-organization/github-readme-stats-action@v2
+        continue-on-error: true
+        with: { card: pin, fail_on_error: true, token: "${{ secrets.GITHUB_TOKEN }}", path: profile/stats/pin-Smart-Irrigation-System-light.svg,
+                options: "username=${{ github.repository_owner }}&repo=Smart-Irrigation-System&${{ env.PIN }}&${{ env.LIGHT }}" }
+      - uses: stats-organization/github-readme-stats-action@v2
+        continue-on-error: true
+        with: { card: pin, fail_on_error: true, token: "${{ secrets.GITHUB_TOKEN }}", path: profile/stats/pin-Eye-Mouse-Controller-dark.svg,
+                options: "username=${{ github.repository_owner }}&repo=Eye-Mouse-Controller&${{ env.PIN }}&${{ env.DARK }}" }
+      - uses: stats-organization/github-readme-stats-action@v2
+        continue-on-error: true
+        with: { card: pin, fail_on_error: true, token: "${{ secrets.GITHUB_TOKEN }}", path: profile/stats/pin-Eye-Mouse-Controller-light.svg,
+                options: "username=${{ github.repository_owner }}&repo=Eye-Mouse-Controller&${{ env.PIN }}&${{ env.LIGHT }}" }
+      - uses: stats-organization/github-readme-stats-action@v2
+        continue-on-error: true
+        with: { card: pin, fail_on_error: true, token: "${{ secrets.GITHUB_TOKEN }}", path: profile/stats/pin-Plant-Disease-Detection-System-dark.svg,
+                options: "username=${{ github.repository_owner }}&repo=Plant-Disease-Detection-System&${{ env.PIN }}&${{ env.DARK }}" }
+      - uses: stats-organization/github-readme-stats-action@v2
+        continue-on-error: true
+        with: { card: pin, fail_on_error: true, token: "${{ secrets.GITHUB_TOKEN }}", path: profile/stats/pin-Plant-Disease-Detection-System-light.svg,
+                options: "username=${{ github.repository_owner }}&repo=Plant-Disease-Detection-System&${{ env.PIN }}&${{ env.LIGHT }}" }
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add profile/stats
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "chore(profile): refresh stats cards"
+          git pull --rebase
+          git push
