@@ -5,7 +5,8 @@
   · Aquarium engine  → profile/vendor/fish-tank/      (GitHub-Fish-Tank, MIT, run by render.py with Node)
   · Space shooter    → profile/cards/shooter-*.webp   (python profile/shooter.py, gh-space-shooter, MIT)
   · Media            → assets/                        (python profile/build_assets.py, from the originals)
-  Data is public GitHub only. .github/workflows/profile-cards.yml refreshes it all daily.
+  Data is public GitHub data, plus one total per language for the code in my private repositories (aquarium).
+  .github/workflows/profile-cards.yml refreshes it all every 3 hours.
 -->
 
 <picture>
@@ -80,7 +81,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/aquarium-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/aquarium-light.svg">
-  <img alt="Language aquarium: each fish is a language from my public repositories, sized by its share of the code, with its logo and percentage" src="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/aquarium-light.svg" width="100%">
+  <img alt="Language aquarium: each fish is a programming language from my repositories, sized by its share of the code, with its logo and name" src="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/aquarium-light.svg" width="100%">
 </picture>
 
 <p align="center"><sub>Want to hover the fish? Open the tank on its own: <a href="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/aquarium-dark.svg">dark</a> · <a href="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/aquarium-light.svg">light</a></sub></p>

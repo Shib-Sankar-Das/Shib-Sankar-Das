@@ -33,4 +33,14 @@ const JOINTS = {
   solidity: [-24.7, 9.2], zig: [-16.3, 4.2], fortran: [-11.5, 2.5],
 };
 
-module.exports = { BOXES, JOINTS };
+// profile mod: painted area of every shape in square drawing units, measured by rasterising it in Chrome. Fish are
+// scaled by it, so a long thin fish and a round one with the same share take up the same amount of the tank.
+const AREAS = {
+  default: 232, round: 744, long: 348, angel: 392, tetra: 480, javascript: 861, typescript: 708, python: 655,
+  java: 654, cpp: 583, csharp: 560, go: 525, rust: 677, ruby: 653, php: 544, swift: 338, kotlin: 704, html: 603,
+  css: 423, shell: 1195, vue: 457, dart: 265, scala: 1038, haskell: 489, elixir: 424, clojure: 315, lua: 933,
+  r: 591, dockerfile: 927, perl: 620, matlab: 414, erlang: 540, julia: 640, jupyter: 387, vim: 711, c: 573,
+  tex: 615, nix: 550, assembly: 636, svelte: 854, solidity: 761, zig: 810, fortran: 584,
+};
+
+module.exports = { BOXES, JOINTS, AREAS };

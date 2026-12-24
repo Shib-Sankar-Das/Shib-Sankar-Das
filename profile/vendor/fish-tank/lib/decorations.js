@@ -44,7 +44,7 @@ const backSurfaceY = x => surf(SAND_LAYERS[0], x);
 const layerPath = L => {
   let d = `M0 ${surf(L, 0).toFixed(1)}`;
   for (let x = 10; x <= W; x += 10) d += `L${x} ${surf(L, x).toFixed(1)}`;
-  return d + `V${H}H0Z`;
+  return d + `V${H + 6}H0Z`;                       // profile mod: past the glass, or what is buried would shine through its edge
 };
 
 // deterministic grains inside the front layer, packed into two paths (one per opacity)
@@ -182,7 +182,7 @@ function castle() {
 const PCB = { board: '#2f7d55', boardSh: '#256447', hole: '#14251c', gold: '#d4ab4c', can: '#c3cbd4', canSh: '#9aa4b0', ink: '#3b4450' };
 function pcb(id, led = '#4ADE80', font = 'JB') {
   const k = id();
-  const board = 'M-48-58H48V6H-48Z';
+  const board = 'M-48-58H48V6H38L-48-7.6Z';        // the buried corner is cut off, or it would show at the edge of the glass
   let g = `<g transform="rotate(-9)"><clipPath id="${k}"><path d="${board}"/></clipPath><path d="${board}" fill="${PCB.board}"/>` +
     `<rect x="14" y="-60" width="36" height="68" fill="${PCB.boardSh}" clip-path="url(#${k})"/>`;
   for (const [x, y] of [[-42, -52], [42, -52]]) g += `<circle cx="${x}" cy="${y}" r="3.2" fill="${PCB.hole}" stroke="${PCB.gold}" stroke-width="1.2"/>`;
@@ -375,4 +375,9 @@ function renderDecorations(options = {}) {
     grains(sand);
 }
 
-module.exports = { renderDecorations, surfaceY, normalizeHex, shade, mix, SAND_LAYERS };
+module.exports = {
+  renderDecorations, surfaceY, normalizeHex, shade, mix, SAND_LAYERS,
+  // profile mod: the drawings themselves, for the larger tanks (scenery.js)
+  place, sway, stone, fanPath, STONE, RED, SHELL, STEMS_CORNER, STEMS_SMALL,
+  grass, sword, stemPlant, redPlant, redTape, coral, rock1, rock2, rock3, castle, pcb, ship, chest, coins, anubias, clam, statue,
+};

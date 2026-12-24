@@ -17,16 +17,17 @@ const mix = (a, b, k) => '#' + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - 
 /**
  * Closed, smooth track for the snake's head: runs that alternate left/right, joined by semicircular U-turns
  * (up or down), with a sine wiggle laid along the track (weaker inside the U-turns so they stay clean).
- * @returns {{d: string, length: number, turns: number[], dir0: number}}  SVG path (closed, starts heading along
- *   the first run), its length, the distance along it of every U-turn's apex, and the first run's direction (±1)
+ * @returns {{d: string, length: number, turns: number[], dir0: number, points: number[][]}}  SVG path (closed, starts
+ *   heading along the first run), its length, the distance along it of every U-turn's apex, the first run's direction
+ *   (±1), and evenly spaced points on it
  */
-function buildSnakeTrack(index, width, { minY, maxY }, rand, { radius, amp, wavelength, bodyLength }) {
+function buildSnakeTrack(index, width, { minY, maxY }, rand, { radius, amp, wavelength, bodyLength, margin = 70 }) {
   let seed = index * 733 + 41;
   const rnd = () => rand(seed++);
   const between = (a, b) => a + (b - a) * rnd();
 
   // --- x of every U-turn (same scheme as swim.js: alternating runs, the loop closes on the first x)
-  const L = 70 + radius, R = width - 70 - radius;
+  const L = margin + radius, R = width - margin - radius;
   const minLeg = Math.max(140, bodyLength * 0.9);
   const legCount = 2 * (2 + Math.floor(rnd() * 2));                    // 4 or 6 runs
   const legLength = () => between(minLeg, (R - L) * 0.95);
@@ -130,7 +131,7 @@ function buildSnakeTrack(index, width, { minY, maxY }, rand, { radius, amp, wave
     turns.push(at[Math.round((j + k) / 2)]);
     j = k + 1;
   }
-  return { d, length, turns, dir0: flip ? -1 : 1 };
+  return { d, length, turns, dir0: flip ? -1 : 1, points: out };
 }
 
 /**
@@ -138,24 +139,31 @@ function buildSnakeTrack(index, width, { minY, maxY }, rand, { radius, amp, wave
  * @param {object} o
  * @param {number} o.index      language index (seed)
  * @param {(k:string)=>string} o.id  id prefixer
- * @param {number} o.size       the fish size this share would get (22-75)
+ * @param {number} o.size       the scale of the snake (body 3.3 x size long, 0.27 x size thick), from its share of the code
  * @param {string} o.color      body colour (already contrast-checked against the water)
  * @param {string} o.outline    outline colour
- * @param {number} o.width      tank width
+ * @param {number} o.width      tank width   @param {number} o.height  tank height
  * @param {{minY:number,maxY:number}} o.bounds
  * @param {(seed:number)=>number} o.rand
- * @param {(y:number)=>string} o.pill  pill markup at a y offset   @param {(y:number)=>string} o.tip
+ * @param {(edge:number)=>string} o.pill  pill markup, given how far the snake reaches from its centre   @param {(edge:number)=>string} o.tip
+ * @param {{beside:number,below:number}} o.callout  the room the callout takes beside the snake and below it: the snake keeps
+ *   far enough from the glass for it
  * @param {string} o.title      tooltip text   @param {string} o.fade  the fade-in <animate>
+ * @returns {{svg: string, boxesAt: (t:number, label:number[])=>number[][]}}  the group, and the boxes [x0, y0, x1, y1] that
+ *   the front, the middle and the rear of the body and the label cover t seconds after the picture appears
  */
 function renderSnake(o) {
-  const { index, id, size, color, outline, width, bounds, rand } = o;
+  const { index, id, size, color, outline, width, height, rand } = o;
   let seed = index * 389 + 7;
   const rnd = () => rand(seed++);
   const w = Math.max(7, size * 0.27);               // body width (px)
   const bodyLength = size * 3.3;
   const radius = Math.max(22, w * 2.3);             // U-turn radius
   const amp = Math.max(5, bodyLength * 0.055);      // S-curve amplitude
-  const track = buildSnakeTrack(index, width, bounds, rand, { radius, amp, wavelength: bodyLength * 0.8, bodyLength });
+  const reach = amp + w / 2;                        // from the middle of its track to its edge
+  const margin = Math.max(70, o.callout.beside + amp);
+  const bounds = { minY: o.bounds.minY, maxY: Math.min(o.bounds.maxY, height - o.callout.below - reach) };
+  const track = buildSnakeTrack(index, width, bounds, rand, { radius, amp, wavelength: bodyLength * 0.8, bodyLength, margin });
 
   const speed = 22 + rnd() * 6;                     // px/s, constant: segments keep their spacing on the track
   const dur = track.length / speed;
@@ -198,6 +206,15 @@ function renderSnake(o) {
   const n = Math.ceil((bodyLength - s0) / step);
   const prof = u => (u < 0.1 ? 0.68 + 2.4 * u : u < 0.32 ? 0.92 + 0.08 * (u - 0.1) / 0.22
     : 1 - 0.8 * smooth((u - 0.32) / 0.68) ** 1.15);
+  // One dark outline runs round the whole snake: under each segment lies a slightly bigger, dark one. It is cut off
+  // half-way to the segment behind, so it never shows on that one; what sticks out in front is covered by the next.
+  const EDGE = 0.9, rim = (wi, last) => {
+    const r = wi / 2 + EDGE, straight = Math.max(0, (cl - wi) / 2), back = step / 2 + 0.3;
+    if (last) return `<rect x="${f2(-cl / 2 - EDGE)}" y="${f2(-r)}" width="${f2(cl + 2 * EDGE)}" height="${f2(2 * r)}" rx="${f2(r)}" fill="${outline}"/>`;
+    const y = back > straight ? Math.sqrt(r * r - (back - straight) ** 2) : r, arc = (x, to) => `A${f2(r)} ${f2(r)} 0 0 1 ${f2(x)} ${f2(to)}`;
+    return `<path d="M${f2(-back)} ${f2(-y)}${back > straight ? arc(-straight, -r) : ''}H${f2(straight)}${arc(straight, r)}` +
+      `${back > straight ? `H${f2(-straight)}${arc(-back, y)}` : `H${f2(-back)}`}Z" fill="${outline}"/>`;
+  };
   const body = [];
   for (let i = n; i >= 0; i--) {                    // tail first, so each segment overlaps the one behind it
     const s = s0 + i * step, u = i / n, wi = w * prof(u), x0 = -cl / 2, seen = step * 1.35;
@@ -207,7 +224,7 @@ function renderSnake(o) {
     const slide = 0.68 * wi, sx = i === n ? x0 + wi / 2 : x0;     // (the tail tip is round: start past it)
     // rounded capsule = the silhouette; the square fill over the seen stretch makes colour edges straight
     // (slightly narrower than the body, so its corners never poke out on a bend; the tail tip has none)
-    body.push(`<g>${follow(s)}` +
+    body.push(`<g>${follow(s)}${rim(wi, i === n)}` +
       `<rect x="${f1(x0)}" y="${f1(-wi / 2)}" width="${f1(cl)}" height="${f1(wi)}" rx="${f1(wi / 2)}" fill="${fill}"/>` +
       (i < n ? `<rect x="${f1(x0)}" y="${f1(-wi * 0.44)}" width="${f1(seen)}" height="${f1(wi * 0.88)}" fill="${fill}"/>` : '') +
       `<g>${rolling(s, 'translate', 2, th => `0 ${f2(slide * th / Math.PI)}`)}` +
@@ -243,30 +260,37 @@ function renderSnake(o) {
   const tongue = `<g transform="translate(${f2(.46 * H)} 0)"><g>` +
     `<animateTransform attributeName="transform" type="scale" values="0 1;0 1;1 1;.65 1;1 1;0 1;0 1" ` +
     `keyTimes="0;.6;.64;.68;.72;.77;1" dur="${f2(3.1 + rnd())}s" begin="${f2(-rnd() * 3)}s" repeatCount="indefinite"/>` +
-    `<path d="M0 0H${f2(tl * .7)}M${f2(tl * .7)} 0L${f2(tl)} ${f2(-tl * .17)}M${f2(tl * .7)} 0L${f2(tl)} ${f2(tl * .17)}" ` +
-    `fill="none" stroke="#E5484D" stroke-width="${f2(Math.max(1, w * .1))}" stroke-linecap="round"/></g></g>`;
+    [[outline, Math.max(1, w * .1) + 2 * EDGE], ['#E5484D', Math.max(1, w * .1)]].map(([c, thick]) =>
+      `<path d="M0 0H${f2(tl * .7)}M${f2(tl * .7)} 0L${f2(tl)} ${f2(-tl * .17)}M${f2(tl * .7)} 0L${f2(tl)} ${f2(tl * .17)}" ` +
+      `fill="none" stroke="${c}" stroke-width="${f2(thick)}" stroke-linecap="round"/>`).join('') + '</g></g>';
   const head = `<g>${follow(0)}${tongue}<path d="${headPath}" fill="${color}"/>` +
     `<g clip-path="url(#${clipId})">${cap}${eye(1)}${eye(-1)}</g></g>`;
+  const headRim = `<g>${follow(0)}<path d="${headPath}" fill="${outline}" stroke="${outline}" stroke-width="${2 * EDGE}" stroke-linejoin="round"/></g>`;   // behind the neck
 
   // label + hover callout ride along with the middle of the body (they do not rotate)
-  const mid = bodyLength * 0.42, reach = amp + w / 2;
-  return `
+  const mid = bodyLength * 0.42;
+  const boxesAt = (t, label) => {
+    const at = behind => track.points[Math.floor((((t - head0 - behind / speed) / dur) % 1 + 1) % 1 * track.points.length)];
+    const parts = [0, 1, 2].map(k => {
+      const q = [0, .5, 1].map(f => at((k + f) / 3 * bodyLength)), xs = q.map(p => p[0]), ys = q.map(p => p[1]);
+      return [Math.min(...xs) - w / 2, Math.min(...ys) - w / 2, Math.max(...xs) + w / 2, Math.max(...ys) + w / 2];
+    });
+    const [x, y] = at(mid);
+    return [...parts, [x + label[0], y + reach + 5 + label[1], x + label[2], y + reach + 5 + label[3]]];
+  };
+  const svg = `
     <g class="fish snake" opacity="0">
       <title>${o.title}</title>
       ${o.fade}
       <defs>
         <path id="${trackId}" d="${track.d}"/>
         <clipPath id="${clipId}"><path d="${headPath}"/></clipPath>
-        <filter id="${id('snake-outline')}" x="-20%" y="-20%" width="140%" height="140%">
-          <feMorphology in="SourceAlpha" operator="dilate" radius="0.9" result="grown"/>
-          <feFlood flood-color="${outline}"/><feComposite in2="grown" operator="in" result="edge"/>
-          <feMerge><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge>
-        </filter>
       </defs>
-      <g filter="url(#${id('snake-outline')})">${body.join('')}${head}</g>
-      <g>${follow(mid, false)}${o.pill(Math.round(reach + 22))}</g>
-      <g>${follow(mid, false)}${o.tip(-Math.round(reach + 22))}</g>
+      <g>${headRim}${body.join('')}${head}</g>
+      <g>${follow(mid, false)}${o.pill(reach + 5)}</g>
+      <g>${follow(mid, false)}${o.tip(reach + 5)}</g>
     </g>`;
+  return { svg, boxesAt };
 }
 
 module.exports = { renderSnake, buildSnakeTrack };

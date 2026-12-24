@@ -32,14 +32,15 @@ const dbez = (a, b, c, d, t) => 3 * (1 - t) ** 2 * (b - a) + 6 * (1 - t) * t * (
  * @param {number} height tank height (unused, kept for the call signature)
  * @param {{minY:number,maxY:number}} swimBounds
  * @param {(seed:number)=>number} rand  deterministic 0..1
+ * @param {number} margin  profile mod: how near to the glass the fish turns
  * @returns {{segments: Array<{p0,c1,c2,p1}>, d: string, legs: Array<{segments:number,dir:number,speed:number,hold:number}>}}
  */
-function buildFishRoute(index, width, height, swimBounds, rand) {
+function buildFishRoute(index, width, height, swimBounds, rand, margin = MARGIN) {
   let seed = index * 1009 + 17;
   const rnd = () => rand(seed++);
   const between = (a, b) => a + (b - a) * rnd();
   const { minY, maxY } = swimBounds;
-  const L = MARGIN, R = width - MARGIN;
+  const L = margin, R = width - margin;
   const minLeg = Math.min(MIN_LEG, (R - L) / 3);
 
   // --- where the fish turns: alternating directions, built heading right and mirrored for half the fish

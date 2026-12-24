@@ -4,6 +4,26 @@
  "public_repos": 60,
  "followers": 28,
  "stars": 224,
+ "notebooks": {
+  "d48170afe7c28bb1fe0c60d8a0cda03e906ce530": 7434,
+  "b1077585883879dc1e336710c598fac2b30333ca": 2249,
+  "349ad0d7a7d9c1521b8ada1c33ab851952af327c": 12171,
+  "3e47e1408aab3da90b3cc42ed314c66cb7c74b9d": 6267,
+  "9ef56adf71379bd4f43c8b555e12860191106833": 20571,
+  "ff69fe3c9df56f174d3b74a62874657ed7bbad61": 20544,
+  "3244efb66b63e99cc1fcb86f4c19265ad6f52afb": 9253,
+  "054f1cd5a3332ca5fa22d08fa0dddc6e5bcbff12": 4768,
+  "d862d80d3bd5da196844d2e72dea122c14aa52f1": 32746,
+  "9f9fc784771c3bac535f766d18eb3f1563b5020c": 21933,
+  "5e48097a84560996cc5cb3ddd6f872277cb80224": 32013,
+  "2eba04b7c43dd39a00ff234c80387570045451d9": 2973,
+  "8c5526b1d57fa1ba3f40f6edcc4eea22ede2c8a5": 26879,
+  "63d013001e2924dbcde7fbc4902e7ab5c90979ee": 1520,
+  "d602cb2f0512e64f8428372faac8ead3c547e45a": 1520,
+  "0682f975ea50c6cb9bbb144caed9728e241a727b": 4450,
+  "efb9258af642ef0d1133f584f1724bf56224ab62": 4453,
+  "816fad30db40f7760ecb80510fb95ad0d7bf2658": 8734
+ },
  "languages": [
   [
    "Java",
@@ -28,6 +48,10 @@
   [
    "JavaScript",
    227038
+  ],
+  [
+   "Jupyter Notebook",
+   220478
   ],
   [
    "CSS",
@@ -66,6 +90,27 @@
    632
   ]
  ],
+ "private_languages": {
+  "C": 5310,
+  "C++": 92600,
+  "CMake": 64400,
+  "CSS": 12600,
+  "Dart": 1530000,
+  "Dockerfile": 2120,
+  "GLSL": 1600,
+  "HTML": 224000,
+  "Inno Setup": 2350,
+  "JavaScript": 1280000,
+  "Kotlin": 151000,
+  "Objective-C": 21800,
+  "PLpgSQL": 13700,
+  "Python": 1050000,
+  "Ruby": 1670,
+  "SCSS": 72100,
+  "Shell": 9670,
+  "Smarty": 2470,
+  "Swift": 60300
+ },
  "contributions": 335,
  "weeks": [
   5,

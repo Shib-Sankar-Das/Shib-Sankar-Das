@@ -5,8 +5,9 @@
     STATIC=1 CARDS_OUT=/tmp/qa python profile/render.py   # final frame only, for QA
 
 Writes profile/cards/<card>-<theme>.svg and profile/cards/links/<platform>-<theme>.svg.
-Data is public only: the REST API (a GITHUB_TOKEN, if set, just raises the rate limit), the public
-contributions calendar and unauthenticated search. Nothing private is ever counted.
+Data is public: the REST API (a GITHUB_TOKEN, if set, just raises the rate limit), the public
+contributions calendar and unauthenticated search. The one exception is the aquarium, which also counts
+the languages of my private repositories, as a single total per language (see private_languages).
 
 SVG rules followed so GitHub renders them as images: no scripts, no external fetches
 (fonts and pictures are inlined as base64), CSS keyframes only, and every animation sits
@@ -22,6 +23,7 @@ import math
 import os
 import re
 import subprocess
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -597,7 +599,7 @@ def footer(theme, d):
           f'<g class="fu">{c.text(40, 98, "Thanks for stopping by!", SG7, 30, t["text"])}</g>',
           f'<g class="fu" style="animation-delay:.25s">{c.text(40, 126, "Have a great day, and happy hacking.", SG5, 15, t["muted"])}</g>')
     c.trace([(40, 156), (520, 156), (536, 140), (600, 140)], delay=.8, color=t["a2"])
-    c.add(c.text(40, 176, "cards drawn by profile/render.py · data: public GitHub only", JB4, 10.5, t["muted"]))
+    c.add(c.text(40, 176, "cards drawn by profile/render.py · data: GitHub, every 3 hours", JB4, 10.5, t["muted"]))
     c.add(f'<ellipse cx="752" cy="182" rx="46" ry="6" fill="{t["a1"]}" fill-opacity=".14"/>',
           f'<image href="{embed(ASSETS / "avatar" / f"fullbody-{theme}.webp", (235, 400))}" x="694" y="10" width="106" height="180"/>')
     bx, by, bw, bh = 604, 46, 84, 32
@@ -973,28 +975,58 @@ AQUA = {  # passed to profile/vendor/fish-tank/cli.js
 }
 
 
+PRIVATE_LANGS = True      # False: only public repositories count, nothing about private ones is read or published
+NOTEBOOK = "Jupyter Notebook"
+LOGOS = {name.lower(): slug for name, slug in ICONS["languages"].items()}      # (GitHub has changed the case of names)
+
+
 def human_bytes(n):
-    return f"{n / 1e6:.1f} MB" if n >= 1e6 else f"{n / 1e3:.0f} KB"
+    return f"{n / 1e6:.1f} MB" if n >= 999_500 else f"{n / 1e3:.0f} KB" if n >= 1000 else f"{n} B"
+
+
+def percent(share):
+    return f"{share:.1f}%" if share >= .05 else "<0.1%"
+
+
+def letters(name):
+    """The tile of a language without a logo: PowerShell → PS, Inno Setup → IS, Smarty → Sm."""
+    words, capitals = re.findall(r"[A-Za-z0-9][\w#*]*", name), re.findall("[A-Z]", name)
+    if len(words) > 1:
+        return (words[0][0] + words[1][0]).upper()
+    return "".join(capitals[:2]) if len(capitals) > 1 else name[:2]
+
+
+def language_shares(d):
+    """[(language, bytes, percent), …] over all my repositories, biggest first."""
+    totals = dict(d.get("languages") or [])
+    if PRIVATE_LANGS:
+        for name, size in (d.get("private_languages") or {}).items():
+            totals[name] = totals.get(name, 0) + size
+    total = sum(totals.values())
+    return [(n, b, 100 * b / total) for n, b in sorted(totals.items(), key=lambda kv: (-kv[1], kv[0])) if b > 0]
 
 
 def aquarium(theme, d):
     t = THEMES[theme]
-    langs = d.get("languages") or []
-    total = sum(b for _, b in langs) or 1
-    shown = [(n, b, 100 * b / total) for n, b in langs if 100 * b / total > .5][:9]
+    langs = language_shares(d)
+    shown = langs[:60]                          # each fish costs the page some work, so there is an end to it
+    private = PRIVATE_LANGS and bool(d.get("private_languages"))
     c = Card("aquarium", theme, 484, "Language aquarium",
-             "An aquarium where each fish is a programming language from my public repositories, sized by its "
-             "share of the code: " + ", ".join(f"{n} {p:.1f}%" for n, _, p in shown) + ". Jupyter notebooks excluded.")
+             "An aquarium where each fish is a programming language from my "
+             + ("public and private" if private else "public") + " repositories, sized by its share of the code: "
+             + ", ".join(f"{n} {percent(p)}" for n, _, p in shown) + ". Of Jupyter notebooks, only the code cells count.")
     c.frame()
     fish = []
     for name, size, share in shown:
-        label, tip = f"{name} {share:.1f}%", f"{name} · {share:.1f}% · {human_bytes(size)}"
-        key = LANG_ICON.get(name)
-        icon = {"path": ICONS["icons"][key]["path"], "fill": icon_fill(key, theme)} if key in ICONS["icons"] else None
-        c._use(JB7, label, 11)
-        c._use(JB4, tip, 11.5)
+        short, details = name.removesuffix(" Notebook"), f"{percent(share)} · {human_bytes(size)}"
+        label = f"{short} {percent(share)}" if share >= .5 else short      # below, lib/renderer.js shrinks the label, too
+        slug = LOGOS.get(name.lower())
+        icon = {"path": ICONS["icons"][slug]["path"], "fill": icon_fill(slug, theme)} if slug else {"letters": letters(name)}
+        for font, s, fs in ((JB7, label, 11), (JB7, icon.get("letters", ""), 7), (JB7, name, 11.5), (JB4, details, 11.5)):
+            c._use(font, s, fs)
         fish.append(dict(language=name, percentage=share, label=label, labelWidth=JB7.width(label, 11),
-                         tip=tip, tipWidth=JB4.width(tip, 11.5), icon=icon))
+                         tip=f"{name} · {details}", tipLines=[name, details],
+                         tipWidth=max(JB7.width(name, 11.5), JB4.width(details, 11.5)), icon=icon))
     c._use(JB7, "ESP32", 7.5)
     job = {"fish": fish, "theme": {**AQUA[theme], "font": "JB"}, "idPrefix": f"aq-{theme}"}
     res = subprocess.run(["node", str(HERE / "vendor" / "fish-tank" / "cli.js")], input=json.dumps(job),
@@ -1013,7 +1045,9 @@ def aquarium(theme, d):
         w = bw * share / 100
         c.add(f'<rect x="{x:.1f}" y="30" width="{w + .6:.1f}" height="8" fill="{out["colors"][name]}"/>')
         x += w
-    c.add("</g>", c.text(W - 32, 52, f"{human_bytes(total)} across public repos · notebooks excluded", JB4, 10, t["muted"], "end"))
+    count = f"{len(shown)} of {len(langs)}" if len(shown) < len(langs) else len(langs)
+    c.add("</g>", c.text(W - 32, 52, f"{count} language{'s' * (len(langs) != 1)} · {human_bytes(sum(b for _, b, _ in langs))} of code in "
+                                     + ("public + private repos" if private else "public repos"), JB4, 10, t["muted"], "end"))
     c.add(out["svg"].replace("<svg ", '<svg x="20" y="64" ', 1))
     return c
 
@@ -1102,18 +1136,13 @@ def link_tile(key, theme):
             f'<rect x=".5" y=".5" width="47" height="47" rx="12" fill="{t["surface"]}" stroke="{t["border"]}"/>{mark}</svg>')
 
 
-# ── Data (public only: what any signed-out visitor can see) ─────────────────────────────
-LANG_ICON = {"Python": "python", "C++": "cplusplus", "Java": "openjdk", "JavaScript": "javascript",
-             "TypeScript": "typescript", "Kotlin": "kotlin", "Dart": "dart", "C": "c", "HTML": "html5", "CSS": "css"}
-HIDDEN_LANGS = {"Jupyter Notebook"}       # notebook JSON (outputs, images) would swamp every real language
-
-
+# ── Data (what any signed-out visitor can see; private_languages is the one exception) ──
 def http(url, token=None, accept="application/vnd.github+json"):
     headers = {"User-Agent": "profile-render", "Accept": accept}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as r:
-        return r.read().decode()
+        return r.read().decode(errors="replace")       # (a notebook may hold anything)
 
 
 def scrape_calendar():
@@ -1165,29 +1194,95 @@ def search_count(kind, q):
     return json.loads(http(url))["total_count"]
 
 
-def fetch():
-    token = os.environ.get("GITHUB_TOKEN")      # only raises the REST rate limit; every call below is public data
+def own_repos(url, private, token):
+    """My own repositories from a paged list, without forks: only the public or only the private ones."""
+    repos, page = [], 1
+    while True:
+        batch = json.loads(http(f"{url}&per_page=100&page={page}", token))
+        repos += [r for r in batch if r["private"] == private and not r["fork"] and r["owner"]["login"].lower() == LOGIN.lower()]
+        if len(batch) < 100:
+            return repos
+        page += 1
+
+
+def code_bytes(notebook):
+    """Bytes in the code cells of a Jupyter notebook: no notes, outputs or pictures."""
+    try:
+        nb = json.loads(notebook)
+        cells = nb.get("cells") or [c for sheet in nb.get("worksheets", []) for c in sheet.get("cells", [])]   # (old format)
+        return sum(len("".join(c.get("source") or c.get("input") or "").encode()) for c in cells if c.get("cell_type") == "code")
+    except (ValueError, AttributeError, TypeError):         # not a notebook inside
+        return 0
+
+
+def sum_languages(repos, token, seen=None):
+    """({language: bytes}, {blob sha: code bytes of a notebook}) of these repositories, as GitHub counts them.
+
+    GitHub counts the outputs and pictures in a notebook as well, some 50 times as much as its code, which would swamp
+    every other language. So notebooks are read here and only their code cells count. `seen` holds the last results by
+    blob sha, so each version of a notebook is downloaded once. Without `seen`, notebooks are left out."""
+    totals, notebooks = {}, {}
+    for r in repos:
+        try:
+            sizes = json.loads(http(r["languages_url"], token))
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 451):            # deleted or blocked since it was listed
+                continue
+            raise
+        if sizes.pop(NOTEBOOK, 0) and seen is not None:
+            branch = urllib.parse.quote(r["default_branch"], safe="")
+            files = json.loads(http(f"{r['url']}/git/trees/{branch}?recursive=1", token))["tree"]
+            blobs = {f["sha"]: f["url"] for f in files if f["type"] == "blob" and f["path"].endswith(".ipynb")
+                     and ".ipynb_checkpoints/" not in f["path"]}
+            code = {sha: seen[sha] if sha in seen else code_bytes(http(url, token, "application/vnd.github.raw+json"))
+                    for sha, url in blobs.items()}
+            notebooks |= code
+            sizes[NOTEBOOK] = sum(code.values())
+        for name, size in sizes.items():
+            totals[name] = totals.get(name, 0) + size
+    return totals, notebooks
+
+
+def private_languages(last):
+    """{language: bytes} of all my private repositories together, rounded.
+
+    data.json, the aquarium and the log of the Action are public, so nothing else about private repositories may leave
+    this function: not a name, not how many there are, not an error message with an address in it.
+    LANGUAGES_TOKEN is a fine-grained token for all my repositories with the "Metadata: read-only" permission, which
+    lists repositories and their languages but cannot read code. Without it, or if it stops working, `last` stays."""
+    token = os.environ.get("LANGUAGES_TOKEN")
+    if not token:
+        return last
+    try:
+        repos = own_repos("https://api.github.com/user/repos?affiliation=owner&visibility=private", True, token)
+        totals, _ = sum_languages(repos, token)
+    except Exception as e:
+        print(f"LANGUAGES_TOKEN: failed ({getattr(e, 'code', type(e).__name__)}), the last private totals stay")
+        return last
+    if not totals:
+        print("LANGUAGES_TOKEN: sees no private code, the last private totals stay")
+        return last
+    return {name: int(float(f"{size:.3g}")) for name, size in sorted(totals.items())}
+
+
+def fetch(old):
+    token = os.environ.get("GITHUB_TOKEN")      # only raises the REST rate limit; what it is used for is public data
     user = json.loads(http(f"https://api.github.com/users/{LOGIN}", token))
     d = {"login": user["login"], "name": (user.get("name") or user["login"]).strip(),
          "public_repos": user["public_repos"], "followers": user["followers"]}
-    repos, page = [], 1
-    while True:
-        batch = json.loads(http(f"https://api.github.com/users/{LOGIN}/repos?per_page=100&type=owner&page={page}", token))
-        repos += [r for r in batch if not r.get("private")]
-        if len(batch) < 100:
-            break
-        page += 1
-    own = [r for r in repos if not r["fork"]]
+    own = own_repos(f"https://api.github.com/users/{LOGIN}/repos?type=owner", False, token)
     d["stars"] = sum(r["stargazers_count"] for r in own)
 
-    langs = {}
-    for r in own:
-        try:
-            for name, size in json.loads(http(r["languages_url"], token)).items():
-                langs[name] = langs.get(name, 0) + size
-        except Exception as e:                  # one repo failing should not blank the tank
-            print(f"languages of {r['name']} skipped ({e})")
-    d["languages"] = sorted(([k, v] for k, v in langs.items() if k not in HIDDEN_LANGS), key=lambda kv: -kv[1])
+    try:
+        langs, d["notebooks"] = sum_languages(own, token, old.get("notebooks") or {})
+        d["languages"] = sorted(([k, v] for k, v in langs.items()), key=lambda kv: (-kv[1], kv[0]))
+    except Exception as e:                      # without some repositories the shares would be wrong: keep the last ones
+        if "languages" not in old:
+            raise
+        print(f"languages not read ({e}), the last ones stay")
+        d |= {k: old[k] for k in ("notebooks", "languages") if k in old}
+    if PRIVATE_LANGS:
+        d["private_languages"] = private_languages(old.get("private_languages") or {})
 
     days = scrape_calendar()
     d["contributions"] = sum(n for n, _ in days.values())
@@ -1208,7 +1303,7 @@ def load_data():
     if OFFLINE and old:
         return old
     try:
-        d = fetch()
+        d = fetch(old or {})
     except Exception as e:                      # network hiccup: keep the last good snapshot
         if old:
             print(f"fetch failed ({e}); using {DATA.name}")
