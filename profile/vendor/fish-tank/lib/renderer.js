@@ -7,7 +7,8 @@ const { cutToShape } = require('./clip');       // profile mod
 // profile mod: an animal for every language: which one, how it is drawn and moves, how it gets through the tank
 const { animalOf, colorOf } = require('./animals/which');
 const { animal } = require('./animals/animals');
-const { renderCreature, size } = require('./animals/creature');
+const { renderCreature, ways, size } = require('./animals/creature');
+const { arrange } = require('./animals/arrange');
 const { hash } = require('./animals/engine');
 
 // profile mod: the more languages, the bigger the tank. A bigger tank is drawn smaller, to fit the same place on
@@ -83,35 +84,6 @@ const r1 = v => +v.toFixed(1);
 // profile mod: numbers in long lists without their leading zero ("0.5;-0.25" -> ".5;-.25"), which SVG allows
 const tight = s => s.replace(/(^|[;, ])(-?)0\.(?=\d)/g, '$1$2.');
 
-// profile mod: fish and their labels should cover each other as little as possible while the picture is being
-// watched, so each fish starts at the point of its loop where it crosses the fewest others in the first minutes
-const WATCHED = Array.from({ length: 30 }, (_, i) => i * 4);       // seconds
-const overlap = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
-
-/**
- * @param {(t:number)=>{x:number,y:number}} positionAt  position at cycle time 0..1
- * @param {number} duration  loop length (s)
- * @param {number[]} size    [left, top, right, bottom] of the fish with its label, about its centre
- * @param {number[][][]} taken  for every moment in WATCHED, the boxes of the fish placed before
- * @param {number} first     phase to try first (0..1)
- * @returns {{phase:number, cost:number, boxes:number[][]}} phase at time 0 (0..1), what it covers, and where it will be
- */
-function startPhase(positionAt, duration, size, taken, first) {
-  let best = { cost: Infinity };
-  for (let c = 0; c < 40; c++) {
-    const phase = (first + c / 40) % 1;
-    let cost = 0;
-    const boxes = WATCHED.map((t, i) => {
-      const { x, y } = positionAt((phase + t / duration) % 1), box = size.map((v, k) => (k % 2 ? y : x) + v);
-      for (const other of taken[i]) cost += overlap(box, other);
-      return box;
-    });
-    if (cost < best.cost) best = { cost, phase, boxes };
-    if (!cost) break;
-  }
-  return best;
-}
-
 /**
  * @param {Array<{language:string, percentage:number, label:string, labelWidth:number, tip:string, tipLines:string[], tipWidth:number,
  *                icon:{path:string, fill:string}|{letters:string}|null}>} languageStats  biggest first; label and callout widths
@@ -131,7 +103,6 @@ function generateAquariumSVG(languageStats, options = {}) {
   };
   const id = k => `${idPrefix}-${k}`;
 
-  const fishElements = [], taken = WATCHED.map(() => []);
   const floorY = height - 112, topY = 16 / zoom;                   // above the things on the floor, below the surface
 
   // profile mod: every language is an animal (lib/animals); Python is the sea snake of lib/snake.js
@@ -155,10 +126,9 @@ function generateAquariumSVG(languageStats, options = {}) {
     return x + w;
   }, edge);
 
-  // drawn biggest first, so small ones pass in front; the snake finds its place first, being the longest
-  const order = fish.map((stat, index) => [stat, index, animals[index]]).sort(([, , a], [, , b]) => !!b.isSnake - !!a.isSnake);
-  order.forEach(([stat, index, { isSnake, color, painted, body, m, scale, range, depth }]) => {
-    const { percentage } = stat;
+  // drawn biggest first, so small ones pass in front
+  const cast = fish.map((stat, index) => {
+    const { percentage } = stat, { isSnake, color, painted, body, m, scale, range, depth } = animals[index];
     // profile mod: every animal is already on its way when the image appears (negative begin, spread along
     // its loop) and fades in within ~2 s, instead of fish arriving one by one over half a minute
     const fadeAt = +(index * Math.min(0.18, 2.2 / fish.length)).toFixed(2);
@@ -202,24 +172,20 @@ function generateAquariumSVG(languageStats, options = {}) {
         index, id: k => id(`${k}-${index}`), size: painted / SNAKE_AREA, color, outline: readable(adjustColor(color, -70), T.water[1], 1.6),
         width, height, bounds: { minY: Math.max(topY + 12, 40), maxY: floorY }, rand: seededRandom, pill, tip, callout, title: esc(stat.tip), fade,
       });
-      WATCHED.forEach((t, i) => taken[i].push(...snake.boxesAt(t, label)));
-      fishElements[index] = snake.svg;
-      return;
+      return { svg: snake.svg, boxesAt: t => snake.boxesAt(t, label) };
     }
 
     // profile mod: all others are bodies in space with movements of their own (lib/animals): each swims, walks or drifts
     // on a track that suits it, and turns its head first, through the viewer
-    fishElements[index] = renderCreature({
+    const own = {
       animal: body, size: m, scale, index, id: k => id(k), width, height, rand: seededRandom, pill, tip, callout, title: esc(stat.tip), fade,
       bounds: { minY: topY, maxY: floorY }, clear: walkers.length ? 84 : 0, range, ground: height - 9 - label[3] - m.bottom * scale - (depth ? 5 : 0),
-      start: (ways, box) => {                     // of several ways through the tank, the one that crosses the others least
-        const around = [Math.min(box[0], label[0]), box[1], Math.max(box[2], label[2]), box[3] + label[3]];
-        const best = ways.map(score => ({ score, ...startPhase(score.positionAt, score.seconds, around, taken, seededRandom(index * 7 + 3)) })).reduce((a, b) => (b.cost < a.cost ? b : a));
-        best.boxes.forEach((b, i) => taken[i].push(b));
-        return best;
-      },
-    }).svg;
+    };
+    const { scores, box } = ways(own);
+    return { own, scores, box, label: [label[0], box[3] + label[1], label[2], box[3] + label[3]], first: seededRandom(index * 7 + 3) };
   });
+  // Python has its track; each of the others takes the way, and the place on it to start from, on which they hide each other least
+  const places = arrange(cast), fishElements = cast.map((c, i) => c.svg || renderCreature(c.own, places[i]));
 
   // profile mod: Circuit Lab water (three stops from the theme) instead of one colour shaded
   const background = `

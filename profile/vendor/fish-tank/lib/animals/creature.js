@@ -27,6 +27,19 @@ function size(animal) {
   };
 }
 
+/** How far an animal reaches from its middle (px). */
+const reachOf = ({ size: m, scale: k }) => ({ left: m.left * k, right: m.right * k, top: m.top * k, bottom: m.bottom * k });
+
+/** The ways it could take through the tank (score.js), and the box of its body about its middle. `o` as below. */
+function ways(o) {
+  const { animal, index, scale: k, width, height, rand, callout } = o, { bar } = animal, reach = reachOf(o), half = Math.max(reach.left, reach.right);
+  const bounds = { minY: o.bounds.minY + reach.top, maxY: Math.min(o.bounds.maxY, height - Math.max(callout.below, o.clear) - reach.bottom) };
+  const margin = Math.max(half + 6, callout.beside), plan = { width, height, bounds, margin, rand, bar, speed: animal.speed };
+  const way = index => (animal.travel === 'walk' ? walker({ ...plan, index, range: [Math.max(o.range[0], margin), Math.min(o.range[1], width - margin)], y: o.ground, step: animal.step * k, turns: !!animal.clips.turn, sides: animal.sides !== false })
+    : animal.travel === 'drift' ? drifter({ ...plan, index, tilt: animal.tilt }) : swimmer({ ...plan, index, steep: animal.steep, tilt: animal.tilt }));
+  return { scores: Array.from({ length: 6 }, (_, i) => way(index + 101 * i)), box: [-half, -reach.top, half, reach.bottom] };
+}
+
 /**
  * @param {object} o
  * @param {object} o.animal   what it is: pose, clips, travel ('swim', 'walk' or 'drift'), bar … (animals.js)
@@ -36,20 +49,13 @@ function size(animal) {
  *   highest point of their bodies, the lowest of their middles; they stay `clear` of the bottom
  * @param {number} o.ground   where walkers walk   @param {number[]} o.range  from where to where
  * @param {(edge:number, above?:number)=>string} o.pill   @param {(edge:number, above?:number)=>string} o.tip
- * @param {(scores:object[], box:number[])=>{score:object, phase:number}} o.start  picks the way through the tank, and the place on it to start from
- * @returns {{svg:string}}
+ * @param {{score:object, start:number}} place  the way it takes, and the bar of it that it starts with (arrange.js)
+ * @returns {string}  the group
  */
-function renderCreature(o) {
-  const { animal, index, scale: k, width, height, rand, callout, title, fade } = o, { bar } = animal, m = o.size;
-  const reach = { left: m.left * k, right: m.right * k, top: m.top * k, bottom: m.bottom * k };
-  const half = Math.max(reach.left, reach.right), walks = animal.travel === 'walk';
-  const bounds = { minY: o.bounds.minY + reach.top, maxY: Math.min(o.bounds.maxY, height - Math.max(callout.below, o.clear) - reach.bottom) };
-  const margin = Math.max(half + 6, callout.beside), plan = { width, height, bounds, margin, rand, bar, speed: animal.speed };
-  const way = index => (walks ? walker({ ...plan, index, range: [Math.max(o.range[0], margin), Math.min(o.range[1], width - margin)], y: o.ground, step: animal.step * k, turns: !!animal.clips.turn, sides: animal.sides !== false })
-    : animal.travel === 'drift' ? drifter({ ...plan, index, tilt: animal.tilt }) : swimmer({ ...plan, index, steep: animal.steep, tilt: animal.tilt }));
-  const box = [-half, -reach.top, half, reach.bottom], { score, phase } = o.start(Array.from({ length: 6 }, (_, k) => way(index + 101 * k)), box);
+function renderCreature(o, { score, start }) {
+  const { animal, index, scale: k, width, title, fade } = o, { bar } = animal, m = o.size, reach = reachOf(o), walks = animal.travel === 'walk';
   // (it starts on a bar, so the movements, which repeat every bar, need no shift)
-  const loop = +score.seconds.toFixed(3), begin = -+(Math.round(phase * score.bars) * bar).toFixed(3), clock = `dur="${loop}s" begin="${begin}s" repeatCount="indefinite"`;
+  const loop = +score.seconds.toFixed(3), begin = -+(start * bar).toFixed(3), clock = `dur="${loop}s" begin="${begin}s" repeatCount="indefinite"`;
 
   // the movements, each shown while it is its turn; an animal that faces the other way is the mirror image
   const all = moments(animal, k * (m.left + m.right) * (800 / width) > 40), names = Object.keys(all), prefix = `${o.id(index)}-`;
@@ -73,9 +79,7 @@ function renderCreature(o) {
     : `<animateMotion ${clock} calcMode="linear" values="${motion.values.join(';')}" keyTimes="${keys(motion.keyTimes)}"/>`;
   const pitch = !score.pitch ? '' : `<animateTransform attributeName="transform" type="rotate" values="${tight(score.pitch.map(r1).join(';'))}" ${clock}/>`;
   const inner = [mirror, surge].filter(Boolean).reduceRight((s, a) => `<g>${a}${s}</g>`, `<g transform="scale(${UNIT})">${clips}</g>`);
-  return {
-    score, phase,
-    svg: `
+  return `
     <g class="fish" opacity="0">
       <title>${title}</title>
       ${fade}
@@ -86,8 +90,7 @@ function renderCreature(o) {
       </g>
       ${o.pill(reach.bottom)}
       ${o.tip(walks ? -reach.top : reach.bottom, walks)}
-    </g>`,
-  };
+    </g>`;
 }
 
-module.exports = { renderCreature, size, moments };
+module.exports = { renderCreature, ways, size, moments };
