@@ -92,26 +92,28 @@
  ],
  "private_languages": {
   "C": 5310,
-  "C++": 92600,
-  "CMake": 64400,
-  "CSS": 12600,
-  "Dart": 1530000,
+  "C++": 93800,
+  "CMake": 64500,
+  "CSS": 36800,
+  "Dart": 4690000,
   "Dockerfile": 2120,
   "GLSL": 1600,
-  "HTML": 224000,
+  "HTML": 252000,
   "Inno Setup": 2350,
-  "JavaScript": 1280000,
-  "Kotlin": 151000,
+  "JavaScript": 1430000,
+  "Kotlin": 560000,
   "Objective-C": 21800,
-  "PLpgSQL": 13700,
-  "Python": 1050000,
+  "PLpgSQL": 296000,
+  "Python": 2580000,
   "Ruby": 1670,
   "SCSS": 72100,
-  "Shell": 9670,
+  "Shell": 12100,
   "Smarty": 2470,
-  "Swift": 60300
+  "Swift": 246000,
+  "TypeScript": 648000
  },
- "contributions": 420,
+ "private_changed": "2027-01-01",
+ "contributions": 426,
  "weeks": [
   0,
   27,
@@ -165,7 +167,7 @@
   18,
   20,
   97,
-  58
+  64
  ],
  "days": [
   [
@@ -2015,11 +2017,11 @@
   ],
   [
    "2027-01-01",
-   0,
-   0
+   6,
+   1
   ]
  ],
- "streak": 2,
+ "streak": 3,
  "longest_streak": 6,
  "best_day": [
   "2026-10-31",

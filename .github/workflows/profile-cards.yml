@@ -3,6 +3,7 @@
 #                          Contribution City, language aquarium (Node runs the vendored
 #                          profile/vendor/fish-tank), connect, footer + link tiles
 #   profile/shooter.py  → the contribution space shooter (vendored profile/vendor/space_shooter)
+#   AQUARIUM.md         ← → the list of all fish: a yes in its Blocked column takes one out of the aquarium
 # No third-party Actions or image services: only checkout/setup actions from GitHub itself.
 # Output is deterministic, so it commits only when the numbers actually changed.
 name: Profile cards
@@ -14,6 +15,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "AQUARIUM.md"
       - "profile/render.py"
       - "profile/shooter.py"
       - "profile/vendor/**"
@@ -34,6 +36,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}      # the newest commit: the run before this one may have added to the one that started it
 
       - uses: actions/setup-python@v7
         with:
@@ -61,8 +65,13 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add profile/cards profile/data.json
+          git add AQUARIUM.md profile/cards profile/data.json
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           git commit -m "chore(profile): refresh cards"
-          git pull --rebase
+          if ! git pull --rebase; then
+            # somebody edited AQUARIUM.md while this ran. Their edit comes first, and it has already started the next run
+            git rebase --abort
+            echo "main has moved on: the next run draws the cards"
+            exit 0
+          fi
           git push

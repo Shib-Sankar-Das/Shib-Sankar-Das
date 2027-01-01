@@ -3,6 +3,7 @@
   so it follows the viewer's GitHub theme, and every one of them is generated inside this repo:
   · Cards, waves, ID card, schematic, city, aquarium → profile/cards/*.svg   (python profile/render.py)
   · Aquarium engine  → profile/vendor/fish-tank/      (GitHub-Fish-Tank, MIT, run by render.py with Node)
+  · Which fish swim  → AQUARIUM.md                    (write yes in its Blocked column to take one out)
   · Space shooter    → profile/cards/shooter-*.webp   (python profile/shooter.py, gh-space-shooter, MIT)
   · Media            → assets/                        (python profile/build_assets.py, from the originals)
   Data is public GitHub data, plus one total per language for the code in my private repositories (aquarium).
