@@ -1,0 +1,93 @@
+// profile mod (new file): one animal of the tank as an SVG group: its movements (bake.js) played by its score (score.js).
+'use strict';
+
+const { Sheet, moving, measure, UNIT } = require('./bake');
+const { swimmer, walker, drifter } = require('./score');
+
+const r1 = v => +v.toFixed(1), r2 = v => +v.toFixed(2);
+const tight = s => s.replace(/(^|[;, ])(-?)0\.(?=\d)/g, '$1$2.');
+const keys = list => list.map(v => tight(String(+v.toFixed(5)))).join(';');
+
+/** The moments of each movement of an animal. (Kept: they are needed to measure it, and again to draw it.) */
+const kept = new WeakMap();
+function moments(animal, fine) {
+  const own = kept.get(animal) || {}, draw = m => { const g = new Sheet(); g.fine = fine; animal.pose(g, m); return g; };
+  if (own[fine]) return own[fine];
+  kept.set(animal, own);
+  return own[fine] = Object.fromEntries(Object.entries(animal.clips).map(([name, clip]) => [name, { ...clip, sheets: Array.from({ length: clip.frames + (clip.once ? 1 : 0) }, (_, i) => draw(clip.at(i / clip.frames))) }]));
+}
+
+/** Painted area and reach of an animal (model units), measured over its movements. */
+function size(animal) {
+  const all = moments(animal, true), go = all.go.sheets.map(s => measure(s, false)), every = Object.values(all).flatMap(c => c.sheets.map(s => measure(s, false)));
+  const ext = k => every.map(m => m.box[k]), some = [0, .25, .5, .75].map(t => measure(all.go.sheets[Math.floor(t * all.go.sheets.length)]).area);
+  return {
+    area: some.reduce((a, v) => a + v, 0) / some.length,
+    left: Math.max(...go.map(m => -m.box[0])), right: Math.max(...go.map(m => m.box[2])), top: -Math.min(...ext(1)), bottom: Math.max(...ext(3)),
+  };
+}
+
+/**
+ * @param {object} o
+ * @param {object} o.animal   what it is: pose, clips, travel ('swim', 'walk' or 'drift'), bar … (animals.js)
+ * @param {object} o.size     its measures (size() above)   @param {number} o.scale  px per model unit
+ * @param {number} o.index    place of its language (seed)   @param {(k:string)=>string} o.id
+ * @param {number} o.width    tank   @param {number} o.height   @param {{minY:number,maxY:number}} o.bounds  room of the swimmers: the
+ *   highest point of their bodies, the lowest of their middles; they stay `clear` of the bottom
+ * @param {number} o.ground   where walkers walk   @param {number[]} o.range  from where to where
+ * @param {(edge:number, above?:number)=>string} o.pill   @param {(edge:number, above?:number)=>string} o.tip
+ * @param {(scores:object[], box:number[])=>{score:object, phase:number}} o.start  picks the way through the tank, and the place on it to start from
+ * @returns {{svg:string}}
+ */
+function renderCreature(o) {
+  const { animal, index, scale: k, width, height, rand, callout, title, fade } = o, { bar } = animal, m = o.size;
+  const reach = { left: m.left * k, right: m.right * k, top: m.top * k, bottom: m.bottom * k };
+  const half = Math.max(reach.left, reach.right), walks = animal.travel === 'walk';
+  const bounds = { minY: o.bounds.minY + reach.top, maxY: Math.min(o.bounds.maxY, height - Math.max(callout.below, o.clear) - reach.bottom) };
+  const margin = Math.max(half + 6, callout.beside), plan = { width, height, bounds, margin, rand, bar, speed: animal.speed };
+  const way = index => (walks ? walker({ ...plan, index, range: [Math.max(o.range[0], margin), Math.min(o.range[1], width - margin)], y: o.ground, step: animal.step * k, turns: !!animal.clips.turn, sides: animal.sides !== false })
+    : animal.travel === 'drift' ? drifter({ ...plan, index, tilt: animal.tilt }) : swimmer({ ...plan, index, steep: animal.steep, tilt: animal.tilt }));
+  const box = [-half, -reach.top, half, reach.bottom], { score, phase } = o.start(Array.from({ length: 6 }, (_, k) => way(index + 101 * k)), box);
+  // (it starts on a bar, so the movements, which repeat every bar, need no shift)
+  const loop = +score.seconds.toFixed(3), begin = -+(Math.round(phase * score.bars) * bar).toFixed(3), clock = `dur="${loop}s" begin="${begin}s" repeatCount="indefinite"`;
+
+  // the movements, each shown while it is its turn; an animal that faces the other way is the mirror image
+  const all = moments(animal, k * (m.left + m.right) * (800 / width) > 40), names = Object.keys(all), prefix = `${o.id(index)}-`;
+  let defs = '';
+  const clips = names.map(name => {
+    const c = all[name], sheets = c.once ? c.sheets : [...c.sheets, c.sheets[0]], seconds = +(bar / (c.beats || 1)).toFixed(4);
+    const { body, defs: d } = moving(sheets, k, `${prefix}${name[0]}`, { dur: seconds, tolerance: c.once ? 3 : 1.6 });
+    defs += d;
+    if (names.length === 1) return body;
+    const shown = score.steps.map(s => (s.clip === name ? 'inline' : 'none')), at = score.steps.map(s => s.from / score.bars);
+    const few = shown.map((v, i) => i === 0 || v !== shown[i - 1]), show = shown.filter((_, i) => few[i]);
+    return `<g><animate attributeName="display" calcMode="discrete" values="${show.join(';')}" keyTimes="${keys(at.filter((_, i) => few[i]))}" ${clock}/>
+          ${body}</g>`;
+  }).join('\n          ');
+  const turns = score.steps.filter((s, i) => i === 0 || s.mirror !== score.steps[i - 1].mirror);
+  const mirror = turns.length === 1 ? '' : `<animateTransform attributeName="transform" type="scale" calcMode="discrete" values="${turns.map(s => `${s.mirror} 1`).join(';')}" keyTimes="${keys(turns.map(s => s.from / score.bars))}" ${clock}/>`;
+  // what a beat of the animal does to its speed: it surges forward and slows down again
+  const surge = !animal.surge ? '' : `<animateTransform attributeName="transform" type="translate" values="${tight([...animal.surge, animal.surge[0]].map(p => p.map(v => r1(v * k)).join(' ')).join(';'))}" dur="${+(bar / (all.go.beats || 1)).toFixed(4)}s" repeatCount="indefinite"/>`;
+  const { motion } = score, move = motion.path
+    ? `<animateMotion ${clock} calcMode="spline" keyPoints="${keys(motion.keyPoints)}" keyTimes="${keys(motion.keyTimes)}" keySplines="${motion.keySplines.join(';')}" path="${motion.path}"/>`
+    : `<animateMotion ${clock} calcMode="linear" values="${motion.values.join(';')}" keyTimes="${keys(motion.keyTimes)}"/>`;
+  const pitch = !score.pitch ? '' : `<animateTransform attributeName="transform" type="rotate" values="${tight(score.pitch.map(r1).join(';'))}" ${clock}/>`;
+  const inner = [mirror, surge].filter(Boolean).reduceRight((s, a) => `<g>${a}${s}</g>`, `<g transform="scale(${UNIT})">${clips}</g>`);
+  return {
+    score, phase,
+    svg: `
+    <g class="fish" opacity="0">
+      <title>${title}</title>
+      ${fade}
+      <defs>${defs}</defs>
+      ${move}
+      <g>${pitch}
+        ${inner}
+      </g>
+      ${o.pill(reach.bottom)}
+      ${o.tip(walks ? -reach.top : reach.bottom, walks)}
+    </g>`,
+  };
+}
+
+module.exports = { renderCreature, size, moments };

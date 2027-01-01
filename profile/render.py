@@ -4,7 +4,7 @@
     OFFLINE=1 python profile/render.py    # reuse profile/data.json (no network)
     STATIC=1 CARDS_OUT=/tmp/qa python profile/render.py   # final frame only, for QA
 
-Writes profile/cards/<card>-<theme>.svg, profile/cards/links/<platform>-<theme>.svg and AQUARIUM.md, the list of all fish,
+Writes profile/cards/<card>-<theme>.svg, profile/cards/links/<platform>-<theme>.svg and AQUARIUM.md, the list of all animals,
 where a yes in the Blocked column takes one out of the aquarium.
 Data is public: the REST API (a GITHUB_TOKEN, if set, just raises the rate limit), the public
 contributions calendar and unauthenticated search. The one exception is the aquarium, which also counts
@@ -1007,9 +1007,9 @@ def language_shares(d):
     return [(n, b, 100 * b / total) for n, b in sorted(totals.items(), key=lambda kv: (-kv[1], kv[0])) if b > 0]
 
 
-# AQUARIUM.md lists every fish there is. I block one there, and nothing else ever blocks a fish.
+# AQUARIUM.md lists the animal of every language there is. I block one there, and nothing else ever blocks one.
 FISH_LIST = REPO / "AQUARIUM.md"
-ROOM = 60                                       # each fish costs the page some work, so there is an end to it
+ROOM = 60                                       # each animal costs the page some work, so there is an end to it
 KINDS = {name: kind for name, (kind, *_) in json.loads(
     (HERE / "vendor" / "fish-tank" / "lib" / "linguist.json").read_text(encoding="utf-8"))["languages"].items()}
 
@@ -1026,9 +1026,16 @@ def blocked_languages(text):
 
 
 def swimming(d):
-    """The languages with a fish in the aquarium, biggest first. Their shares are of all my code, the blocked languages included."""
+    """The languages with an animal in the aquarium, biggest first. Their shares are of all my code, the blocked languages included."""
     blocked = blocked_languages(FISH_LIST.read_text(encoding="utf-8")) if FISH_LIST.exists() else {}
     return [lang for lang in language_shares(d) if lang[0].lower() not in blocked]
+
+
+def fish_tank(job):
+    """The answer of profile/vendor/fish-tank/cli.js to a job."""
+    res = subprocess.run(["node", str(HERE / "vendor" / "fish-tank" / "cli.js")], input=json.dumps(job),
+                         capture_output=True, text=True, encoding="utf-8", check=True)
+    return json.loads(res.stdout)
 
 
 def markdown_table(head, rows, right=()):
@@ -1043,24 +1050,25 @@ def fish_list(d, old):
     """AQUARIUM.md with today's numbers. What the first column of the old text says stays as it is."""
     blocked, langs, known = blocked_languages(old), language_shares(d), {name.lower(): name for name in KINDS}
     used = {name.lower() for name, *_ in langs}
-    swim = [[name, percent(p), human_bytes(b)] for name, b, p in langs if name.lower() not in blocked]
+    animal = fish_tank({"which": [*KINDS, *(name for name, *_ in langs)]})      # language: [its animal, why this one]
+    swim = [[name, *animal[name], percent(p), human_bytes(b)] for name, b, p in langs if name.lower() not in blocked]
     swim = [["no", str(i), *row] for i, row in enumerate(swim, 1)]
-    out = [["yes", name, percent(p), human_bytes(b)] for name, b, p in langs if name.lower() in blocked]
-    out += [["yes", known.get(key, name), "", "not used yet" if key in known else "unknown name"]
+    out = [["yes", name, animal[name][0], percent(p), human_bytes(b)] for name, b, p in langs if name.lower() in blocked]
+    out += [["yes", known[key], animal[known[key]][0], "", "not used yet"] if key in known else ["yes", name, "", "", "unknown name"]
             for key, name in sorted(blocked.items()) if key not in used]
-    unused = [["no", name, kind] for name, kind in KINDS.items() if name.lower() not in used | blocked.keys()]
-    numbered, numbers = ["Blocked", "#", "Language", "Share", "Code"], (1, 3, 4)
+    unused = [["no", name, animal[name][0], kind] for name, kind in KINDS.items() if name.lower() not in used | blocked.keys()]
+    numbered, numbers = ["Blocked", "#", "Language", "Animal", "Why this one", "Share", "Code"], (1, 5, 6)
     page = [
         '<!-- profile/render.py writes this page again whenever it draws the aquarium. Only the "Blocked" column is yours: '
         "it is read first and kept. -->", "",
-        "# Fish in the language aquarium", "",
+        "# Animals in the language aquarium", "",
         f"**{len(swim[:ROOM])} in the aquarium · {len(out)} blocked · {len(unused)} not used yet** "
-        f"({len(swim) + len(out) + len(unused)} fish in all)", "",
-        f"**To remove a fish:** [open this page in the editor](https://github.com/{LOGIN}/{LOGIN}/edit/main/{FISH_LIST.name}), "
-        "change the `no` in front of its name to `yes`, and commit. A few minutes later it is gone from the profile. "
+        f"({len(swim) + len(out) + len(unused)} languages in all)", "",
+        f"**To remove an animal:** [open this page in the editor](https://github.com/{LOGIN}/{LOGIN}/edit/main/{FISH_LIST.name}), "
+        "change the `no` in front of its language to `yes`, and commit. A few minutes later it is gone from the profile. "
         "`no` brings it back.", "",
-        "- The percentages of the other fish do not change: a blocked language still counts as part of the code.",
-        "- Only a `yes` on this page blocks a fish. When you use a new language, its fish comes into the aquarium by itself.",
+        "- The percentages of the others do not change: a blocked language still counts as part of the code.",
+        "- Only a `yes` on this page blocks an animal. When you use a new language, its animal comes into the aquarium by itself.",
         "- Names, numbers and percentages are updated every 3 hours, so change only the first column.", "",
         f"## In the aquarium ({len(swim[:ROOM])})", "", *markdown_table(numbered, swim[:ROOM], numbers), ""]
     if PRIVATE_LANGS and d.get("private_changed"):
@@ -1069,14 +1077,14 @@ def fish_list(d, old):
                  "stays old although you have pushed private code, the secret `LANGUAGES_TOKEN` is missing or has expired "
                  "(see [the workflow](.github/workflows/profile-cards.yml)).", ""]
     if swim[ROOM:]:
-        page += [f"## Waiting for room ({len(swim[ROOM:])})", "", f"Only the {ROOM} biggest fish fit in. Block one, and the next "
+        page += [f"## Waiting for room ({len(swim[ROOM:])})", "", f"Only the {ROOM} biggest animals fit in. Block one, and the next "
                  "comes in.", "", *markdown_table(numbered, swim[ROOM:], numbers), ""]
-    page += [f"## Blocked ({len(out)})", "", *(markdown_table(["Blocked", "Language", "Share", "Code"], out, (2, 3)) if out else
-                                               ["No fish is blocked."]), "",
+    page += [f"## Blocked ({len(out)})", "", *(markdown_table(["Blocked", "Language", "Animal", "Share", "Code"], out, (3, 4)) if out else
+                                               ["No animal is blocked."]), "",
              f"## Not used yet ({len(unused)})", "",
-             "These fish are ready for the day you use their language. A `yes` blocks one in advance. GitHub does not count the "
+             "These animals are ready for the day you use their language. A `yes` blocks one in advance. GitHub does not count the "
              "kinds `data` and `prose` (JSON, YAML, Markdown and so on) unless a repository asks for it.", "",
-             "<details>", f"<summary>Show all {len(unused)}</summary>", "", *markdown_table(["Blocked", "Language", "Kind"], unused),
+             "<details>", f"<summary>Show all {len(unused)}</summary>", "", *markdown_table(["Blocked", "Language", "Animal", "Kind"], unused),
              "", "</details>"]
     return "\n".join(page) + "\n"
 
@@ -1086,10 +1094,11 @@ def aquarium(theme, d):
     langs = swimming(d)
     shown = langs[:ROOM]
     private = PRIVATE_LANGS and bool(d.get("private_languages"))
+    animal = fish_tank({"which": [n for n, *_ in shown]})
     c = Card("aquarium", theme, 484, "Language aquarium",
-             "An aquarium where each fish is a programming language from my "
+             "An aquarium where each animal is a programming language from my "
              + ("public and private" if private else "public") + " repositories, sized by its share of the code: "
-             + (", ".join(f"{n} {percent(p)}" for n, _, p in shown) or "no fish at the moment")
+             + (", ".join(f"{n} {percent(p)} ({animal[n][0]})" for n, _, p in shown) or "no animals at the moment")
              + ". Of Jupyter notebooks, only the code cells count.")
     c.frame()
     fish = []
@@ -1105,14 +1114,12 @@ def aquarium(theme, d):
                          tipWidth=max(JB7.width(name, 11.5), JB4.width(details, 11.5)), icon=icon))
     c._use(JB7, "ESP32", 7.5)
     job = {"fish": fish, "theme": {**AQUA[theme], "font": "JB"}, "idPrefix": f"aq-{theme}"}
-    res = subprocess.run(["node", str(HERE / "vendor" / "fish-tank" / "cli.js")], input=json.dumps(job),
-                         capture_output=True, text=True, encoding="utf-8", check=True)
-    out = json.loads(res.stdout)
+    out = fish_tank(job)
 
     title = "Language aquarium"
     c.add(c.text(32, 46, title, SG7, 21, t["text"]),
-          c.text(32 + SG7.width(title, 21) + 14, 46, "fish size = share of code", JB4, 11, t["muted"]))
-    # share bar (fish colours), right-aligned in the header
+          c.text(32 + SG7.width(title, 21) + 14, 46, "size = share of code", JB4, 11, t["muted"]))
+    # share bar (the animals' colours), right-aligned in the header
     bx, bw, x = W - 32 - 260, 260, W - 32 - 260
     c.add(f'<rect x="{bx}" y="30" width="{bw}" height="8" rx="4" fill="{t["border"]}"/>')
     c.defs.append(f'<clipPath id="aq-bar-{theme}"><rect x="{bx}" y="30" width="{bw}" height="8" rx="4"/></clipPath>')

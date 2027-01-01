@@ -1,96 +1,45 @@
 // Renderer from GitHub-Fish-Tank by hadoyyo (MIT, see ../LICENSE), vendored and modified for the
 // Shib-Sankar-Das profile README. Every change is marked "profile mod"; ../NOTICE.md lists them.
-const { drawSpecies, speciesColor, isSnake } = require('./species');     // profile mod: a fish for every language
 const { renderDecorations } = require('./decorations');
 const { renderScenery } = require('./scenery'); // profile mod: the floor of the larger tanks
-const { buildFishRoute, planSwim, MARGIN } = require('./swim');
 const { renderSnake } = require('./snake');     // profile mod
-const { sortShapes } = require('./parts');      // profile mod
 const { cutToShape } = require('./clip');       // profile mod
+// profile mod: an animal for every language: which one, how it is drawn and moves, how it gets through the tank
+const { animalOf, colorOf } = require('./animals/which');
+const { animal } = require('./animals/animals');
+const { renderCreature, size } = require('./animals/creature');
+const { hash } = require('./animals/engine');
 
 // profile mod: the more languages, the bigger the tank. A bigger tank is drawn smaller, to fit the same place on
-// the page, so all the fish and the things on the floor shrink and get more room, and scenery.js puts more things
-// on the longer floor. Labels shrink less than the fish, to stay readable. Six sizes, five thresholds:
+// the page, so all the animals and the things on the floor shrink and get more room, and scenery.js puts more things
+// on the longer floor. Labels shrink less than the animals, to stay readable. Six sizes, five thresholds:
 const TANKS = [
-  // up to this many languages; width of the tank (it is half as high); size of a fish in it (tank units, 1 = as in
-  // the small tank); size of the labels on the page (1 = 11 px), of the languages below SMALL_SHARE last
-  { languages: 8, width: 800, fish: 1, labels: [1, 1] },
-  { languages: 14, width: 960, fish: 1.08, labels: [0.92, 0.84] },
-  { languages: 20, width: 1120, fish: 1.15, labels: [0.86, 0.77] },
-  { languages: 28, width: 1280, fish: 1.21, labels: [0.8, 0.72] },
-  { languages: 40, width: 1520, fish: 1.26, labels: [0.72, 0.64] },
-  { languages: Infinity, width: 1760, fish: 1.3, labels: [0.64, 0.57] },
+  // up to this many languages; width of the tank (it is half as high); size of an animal in it (tank units, 1 = the
+  // size that fishSize() gives); size of the labels on the page (1 = 11 px), of the languages below SMALL_SHARE last
+  { languages: 8, width: 800, fish: 1.3, labels: [1, 1] },
+  { languages: 14, width: 960, fish: 1.4, labels: [0.92, 0.84] },
+  { languages: 20, width: 1120, fish: 1.5, labels: [0.86, 0.77] },
+  { languages: 28, width: 1280, fish: 1.56, labels: [0.8, 0.72] },
+  { languages: 40, width: 1520, fish: 1.62, labels: [0.72, 0.64] },
+  { languages: Infinity, width: 1760, fish: 1.66, labels: [0.64, 0.57] },
 ];
 const SMALL_SHARE = 0.5;   // percent
-const SMALL_FISH = 36;     // shorter than this on the page (px), a fish moves in two parts instead of three
 const tankFor = languages => TANKS.find(t => languages <= t.languages);
 
 /**
- * profile mod: how big a fish is for its language's share of the code (in percent): the side of a square with the
- * same painted area, in units of the small tank. It always grows with the share, so a fish gets bigger or smaller
- * as its language does; the first term keeps a language with a hundredth of a percent visible.
+ * profile mod: how big an animal is for its language's share of the code (in percent): the side of a square with the
+ * same painted area. It always grows with the share, so an animal gets bigger or smaller as its language does; the
+ * first term keeps a language with a hundredth of a percent visible.
  */
 const fishSize = share => 13 + 62 * Math.sqrt(share / 100);
 const SNAKE_AREA = 0.87;   // lib/snake.js: painted size of the snake per unit of its `size`
 
 /**
- * profile mod: the size at which a fish is drawn. A long thin fish would soon be too long to turn before the glass, so
+ * profile mod: the size at which an animal is drawn. A long thin one would soon be too long to turn before the glass, so
  * near the size at which it just fits (`most`) it grows ever more slowly, but it never stops growing.
  */
-const LONGEST = MARGIN - 4;        // half the length of a fish that still fits
+const LONGEST = 120, TALLEST = 0.46;        // half the length of one that still fits; its height, in heights of the tank
 const fitting = (size, most) => (size <= 0.75 * most ? size : most * (1 - 0.25 * Math.exp(3 - 4 * size / most)));
-
-// profile mod: bodies that are a shell or a bell bend less with the tail beat (fraction of a fish's)
-const STIFF = { turtle: 0.3, hermit: 0.2, nautilus: 0.25, jelly: 0.4, octo: 0.5, seahorse: 0.45, puffer: 0.6, box: 0.7 };
-
-// profile mod: how a fish turns round (see facingTrack)
-const TURN_SECONDS = 0.6;    // head: nose one way → pointing at the viewer → nose the other way
-const TURN_LAG = 0.15;       // the rear half follows this much later
-const EDGE_ON = 0.14;        // narrowest a half gets mid-turn (fraction of its side-on width)
-
-/**
- * profile mod: the facing (signed width) of one body part over the swim loop, as SMIL keyframes.
- * Turning is a smooth 180° yaw: width = cos(angle), with the angle eased in and out, so the part passes
- * edge-on in an instant and spends the rest of the turn showing its side, as a solid body does.
- * @param {number[]} turns  turn times (0..1) from planSwim; the last one is the loop seam
- * @param {Array<{dir:number}>} legs
- * @param {number} duration  loop length (s)
- * @param {number} turnSec   duration of a turn (s)
- * @param {number} lagSec    delay of this part behind the head (s)
- * @param {number} steps     samples per turn (even)
- */
-function facingTrack(turns, legs, duration, turnSec, lagSec, steps = 8) {
-  const half = turnSec / 2 / duration, lag = lagSec / duration;
-  const seam = { from: legs[legs.length - 1].dir, to: legs[0].dir };
-  const wins = [{ c: lag, ...seam }];
-  for (let i = 0; i < legs.length - 1; i++) wins.push({ c: turns[i] + lag, from: legs[i].dir, to: legs[i + 1].dir });
-  wins.push({ c: 1 + lag, ...seam });
-  const at = t => {
-    let f = seam.from;
-    for (const w of wins) {
-      if (t >= w.c - half && t <= w.c + half) {
-        const u = (t - w.c + half) / (2 * half), e = u * u * (3 - 2 * u);
-        return w.from * Math.cos(Math.PI * e);
-      }
-      if (t > w.c + half) f = w.to;
-    }
-    return f;
-  };
-  // 9 samples a turn (5 for small fish). The middle one is doubled: the part steps from a narrow sliver on one side to one on
-  // the other instead of passing through zero width, where a flat drawing shows as a hairline (a card's edge)
-  const keys = [[0, at(0)], [1, at(1)]];
-  for (const w of wins) {
-    for (let k = 0; k <= steps; k++) {
-      const t = +(w.c - half + k * (2 * half) / steps).toFixed(4);
-      if (t < 0 || t > 1) continue;
-      if (k === steps / 2) keys.push([t, w.from * EDGE_ON], [t, -w.from * EDGE_ON]);
-      else keys.push([t, at(t)]);
-    }
-  }
-  keys.sort((a, b) => a[0] - b[0]);     // stable: the doubled middle keeps its order
-  const out = keys.filter((k, i) => i === 0 || k[0] !== keys[i - 1][0] || k[1] !== keys[i - 1][1]);
-  return { keyTimes: out.map(k => k[0]), values: out.map(k => k[1]) };
-}
 
 function adjustColor(hex, amount) {
   hex = hex.replace(/^#/, '');
@@ -143,9 +92,9 @@ const overlap = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0]
  * @param {(t:number)=>{x:number,y:number}} positionAt  position at cycle time 0..1
  * @param {number} duration  loop length (s)
  * @param {number[]} size    [left, top, right, bottom] of the fish with its label, about its centre
- * @param {number[][][]} taken  for every moment in WATCHED, the boxes of the fish placed before; the new one is added
+ * @param {number[][][]} taken  for every moment in WATCHED, the boxes of the fish placed before
  * @param {number} first     phase to try first (0..1)
- * @returns {number} phase at time 0 (0..1)
+ * @returns {{phase:number, cost:number, boxes:number[][]}} phase at time 0 (0..1), what it covers, and where it will be
  */
 function startPhase(positionAt, duration, size, taken, first) {
   let best = { cost: Infinity };
@@ -160,8 +109,7 @@ function startPhase(positionAt, duration, size, taken, first) {
     if (cost < best.cost) best = { cost, phase, boxes };
     if (!cost) break;
   }
-  best.boxes.forEach((box, i) => taken[i].push(box));
-  return best.phase;
+  return best;
 }
 
 /**
@@ -186,13 +134,32 @@ function generateAquariumSVG(languageStats, options = {}) {
   const fishElements = [], taken = WATCHED.map(() => []);
   const floorY = height - 112, topY = 16 / zoom;                   // above the things on the floor, below the surface
 
-  // drawn biggest first, so small fish pass in front; the snake finds its place first, being the longest
-  const order = fish.map((stat, index) => [stat, index]).sort(([a], [b]) => isSnake(b.language) - isSnake(a.language));
-  order.forEach(([stat, index]) => {
-    const { language, percentage } = stat;
-    const color = readable(speciesColor(language), T.water[1]);   // profile mod: GitHub's own colours
-    const painted = fishSize(percentage) * tank.fish;
-    // profile mod: every fish is already swimming when the image appears (negative begin, spread along
+  // profile mod: every language is an animal (lib/animals); Python is the sea snake of lib/snake.js
+  const animals = fish.map(({ language, percentage }) => {
+    const { kind, options, color: own } = animalOf(language), isSnake = kind === 'snake';
+    // GitHub's own colours, as long as they can be seen in the water
+    const color = readable(own || colorOf(language), T.water[1], isSnake ? 2.4 : 1.5);
+    // in half units: so an animal is not drawn all over again for every new line of code
+    const painted = Math.round(2 * fishSize(percentage) * tank.fish) / 2;
+    if (isSnake) return { isSnake, color, painted };
+    // scaled by its painted area, so equal shares look equally big
+    const body = animal(kind, color, options), m = size(body), half = Math.max(m.left, m.right);
+    return { color, body, m, half, scale: fitting(painted / Math.sqrt(m.area), Math.min(LONGEST / half, TALLEST * height / (m.top + m.bottom))) };
+  });
+  // those that walk share the floor: each has its own stretch, in an order that only depends on their names
+  const walkers = animals.filter(a => a.body && a.body.travel === 'walk'), spot = new Map(animals.map((a, i) => [a, hash(fish[i].language)]));
+  const need = a => 2 * Math.max(a.half * a.scale, 46) + 2 * a.body.step * a.scale, edge = 10 / zoom, all = walkers.reduce((n, a) => n + need(a), 0);
+  walkers.sort((a, b) => spot.get(a) - spot.get(b)).reduce((x, a, i) => {
+    const w = need(a) / all * (width - 2 * edge), reach = Math.min(w / 2, Math.max(a.half * a.scale, 46)), least = Math.max(0, a.body.step * a.scale - (w - 2 * reach)) / 2;
+    Object.assign(a, { range: [x + reach - least, x + w - reach + least], depth: i % 2 });
+    return x + w;
+  }, edge);
+
+  // drawn biggest first, so small ones pass in front; the snake finds its place first, being the longest
+  const order = fish.map((stat, index) => [stat, index, animals[index]]).sort(([, , a], [, , b]) => !!b.isSnake - !!a.isSnake);
+  order.forEach(([stat, index, { isSnake, color, painted, body, m, scale, range, depth }]) => {
+    const { percentage } = stat;
+    // profile mod: every animal is already on its way when the image appears (negative begin, spread along
     // its loop) and fades in within ~2 s, instead of fish arriving one by one over half a minute
     const fadeAt = +(index * Math.min(0.18, 2.2 / fish.length)).toFixed(2);
     const fade = `<animate attributeName="opacity" values="0;0;1" keyTimes="0;${(fadeAt / (fadeAt + 1.2)).toFixed(3)};1" dur="${(fadeAt + 1.2).toFixed(2)}s" begin="0s" fill="freeze"/>`;
@@ -217,16 +184,20 @@ function generateAquariumSVG(languageStats, options = {}) {
     const tw = Math.max(stat.tipWidth + 20, pw * u / v + 4);       // covers the pill
     // the room it takes beside the fish and below its edge: a fish turns early enough for the glass never to cut it off
     const callout = { beside: tw * v / 2 + 2, below: 42 * v + 6 };
-    const tip = edge => `
-      <g class="tip" transform="translate(0 ${r1(edge + 3.5)})${by(v)}">
-        <path d="M-5 1L0-4L5 1Z" fill="${T.pill}" stroke="${color}"/><rect x="${r1(-tw / 2)}" y="0" width="${r1(tw)}" height="38" rx="7" fill="${T.pill}" stroke="${color}"/><path d="M-4.4 1.4L0-3L4.4 1.4Z" fill="${T.pill}"/>
-        <text x="0" y="16" text-anchor="middle" font-family="${T.font}" font-weight="700" font-size="11.5" fill="${T.text}">${esc(stat.tipLines[0])}</text>
-        <text x="0" y="31" text-anchor="middle" font-family="${T.font}" font-weight="400" font-size="11.5" fill="${T.text}">${esc(stat.tipLines[1])}</text>
+    // (above those that walk: below them there is no room)
+    const tip = (edge, above = false) => {
+      const line = (y, weight, text) => `<text x="0" y="${above ? y - 38 : y}" text-anchor="middle" font-family="${T.font}" font-weight="${weight}" font-size="11.5" fill="${T.text}">${esc(text)}</text>`;
+      return `
+      <g class="tip" transform="translate(0 ${r1(above ? edge - 3.5 : edge + 3.5)})${by(v)}">
+        <path d="${above ? 'M-5 -1L0 4L5 -1Z' : 'M-5 1L0-4L5 1Z'}" fill="${T.pill}" stroke="${color}"/><rect x="${r1(-tw / 2)}" y="${above ? -38 : 0}" width="${r1(tw)}" height="38" rx="7" fill="${T.pill}" stroke="${color}"/><path d="${above ? 'M-4.4 -1.4L0 3L4.4 -1.4Z' : 'M-4.4 1.4L0-3L4.4 1.4Z'}" fill="${T.pill}"/>
+        ${line(16, 700, stat.tipLines[0])}
+        ${line(31, 400, stat.tipLines[1])}
       </g>`;
+    };
     const label = [-pw * u / 2, 4.5, pw * u / 2, 4.5 + ph * u];     // the pill's box, below the fish's edge
 
     // profile mod: Python is a sea snake that slithers along its own track (lib/snake.js)
-    if (isSnake(language)) {
+    if (isSnake) {
       const snake = renderSnake({
         index, id: k => id(`${k}-${index}`), size: painted / SNAKE_AREA, color, outline: readable(adjustColor(color, -70), T.water[1], 1.6),
         width, height, bounds: { minY: Math.max(topY + 12, 40), maxY: floorY }, rand: seededRandom, pill, tip, callout, title: esc(stat.tip), fade,
@@ -236,104 +207,18 @@ function generateAquariumSVG(languageStats, options = {}) {
       return;
     }
 
-    // profile mod: the fish is drawn by lib/species.js and centred on its own bounding box, so it turns and
-    // bends about its middle; it is scaled by its painted area, so equal shares look equally big
-    const { markup: body, box: [bx0, by0, bx1, by1], joint: [jy0, jy1], area, plan } = drawSpecies(language, color);
-    const cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2, hw = (bx1 - bx0) / 2, hh = (by1 - by0) / 2;
-    const scale = fitting(painted / Math.sqrt(area), LONGEST / hw);
-    const reach = hh * scale;
-
-    // a seeded wandering loop: turns anywhere in the tank, varying speed, depth and pauses (lib/swim.js);
-    // motion, turning and pitch share one timeline, so a fish never swims backwards
-    const bounds = { minY: topY + reach, maxY: Math.min(floorY, height - Math.max(62, callout.below) - reach) };
-    const route = buildFishRoute(index, width, height, bounds, seededRandom, Math.max(MARGIN, callout.beside));
-    const swim = planSwim(route);
-    const swimDuration = +swim.duration.toFixed(3);
-    const dur = `${swimDuration}s`;
-    const list = (xs, digits = 4) => tight(xs.map(x => +x.toFixed(digits)).join(';'));
-    const around = [Math.min(-hw * scale, label[0]), -reach, Math.max(hw * scale, label[2]), reach + label[3]];
-    const phase = startPhase(swim.positionAt, swimDuration, around, taken, seededRandom(index * 7 + 3));
-    const begin = `${-(phase * swimDuration).toFixed(2)}s`;
-
-    // the parts of the body that move on their own, [left, right] of the fish's centre, overlapping a little. A part
-    // draws only the shapes that reach into it (lib/parts.js), so the browser hardly draws anything twice
-    const small = 2 * hw * scale * zoom < SMALL_FISH;
-    const tailAt = r1(-0.42 * hw);                 // joint between mid-body and tail
-    const limits = small ? { tail: [-hw - 20, 0.6], front: [-0.6, hw + 20] }
-      : { tail: [-hw - 20, tailAt + 0.6], mid: [tailAt - 0.6, 0.6], front: [-0.6, hw + 20] };
-    const names = Object.keys(limits), shapes = sortShapes(body, names.map(k => limits[k].map(x => x + cx)));
-    const clips = names.map(k => `<clipPath id="${id(`${k}-${index}`)}"><rect x="${r1(limits[k][0] + cx)}" y="${r1(by0 - 20)}" ` +
-      `width="${r1(limits[k][1] - limits[k][0])}" height="${r1(2 * hh + 40)}"/></clipPath>`).join('');
-    const piece = (k, from = 0) => `<g clip-path="url(#${id(`${k}-${index}`)})" transform="translate(${r1(r1(-cx) - from)} ${r1(-cy)})">${shapes[names.indexOf(k)]}</g>`;
-
-    // profile mod: turning. Upstream squashed the whole fish flat and stretched it out the other way, like a
-    // card being flipped. Now each half of the body yaws like a solid: its side view narrows with cos(angle),
-    // and its cross-section (a rounded cap at the middle, width ∝ sin(angle)) shows while it points at the
-    // viewer, so the fish keeps its thickness. The rear half yaws a beat after the head: the body curls round.
-    const facing = lagSec => {
-      const f = facingTrack(swim.turns, route.legs, swim.duration, TURN_SECONDS, lagSec, small ? 4 : 8);
-      const anim = values => `<animateTransform attributeName="transform" type="scale" values="${tight(values.join(';'))}" ` +
-        `keyTimes="${list(f.keyTimes)}" dur="${dur}" begin="${begin}" repeatCount="indefinite"/>`;
-      return {
-        side: anim(f.values.map(v => `${+v.toFixed(2)} 1`)),
-        end: anim(f.values.map(v => `${+Math.sqrt(Math.max(0, 1 - v * v)).toFixed(2)} 1`)),
-      };
-    };
-    // the cross-section: as tall as the body is at the joint (measured per shape), a little inside its outline
-    const capRy = 0.46 * (jy1 - jy0), capRx = 0.45 * capRy, capY = (jy0 + jy1) / 2 - cy;
-    const cap = anim => `<g>${anim}<ellipse cy="${r1(capY)}" rx="${r1(capRx)}" ry="${r1(capRy)}" fill="${color}"/></g>`;
-    // profile mod: swimming. A wave runs down the rear of the body: the mid-body sways a little about the
-    // centre, the tail a lot more about its joint and a quarter-beat later (shear keeps the seams closed)
-    const beat = +(0.85 + seededRandom(index * 13 + 5) * 0.4 + painted / 150).toFixed(2), bend = STIFF[plan] || 1;
-    const wag0 = -(seededRandom(index * 17 + 9) * beat + beat);
-    const EASE = '0.37 0 0.63 1;0.37 0 0.63 1;0.37 0 0.63 1;0.37 0 0.63 1';
-    const wag = (deg, delay) => `<animateTransform attributeName="transform" type="skewY" values="0;${r1(deg * bend)};0;${r1(-deg * bend)};0" ` +
-      `keyTimes="0;.25;.5;.75;1" calcMode="spline" keySplines="${EASE}" dur="${beat}s" begin="${(wag0 + delay).toFixed(2)}s" repeatCount="indefinite"/>`;
-    let parts;
-    if (small) {           // too small to see the body curl round: both halves turn together, and the rear one wags
-      const both = facing(0);
-      parts = `${cap(both.end)}
-          <g>${both.side}<g>${wag(7, 0)}${piece('tail')}</g>${piece('front')}</g>`;
-    } else {
-      const head = facing(0), rear = facing(TURN_LAG);
-      parts = `<g>${rear.side}
-            <g>${wag(3.5, 0)}
-              <g transform="translate(${tailAt} 0)"><g>${wag(9, beat * 0.22)}${piece('tail', tailAt)}</g></g>
-              ${piece('mid')}
-            </g>
-          </g>
-          ${cap(rear.end)}${cap(head.end)}
-          <g>${head.side}${piece('front')}</g>`;
-    }
-
-    const fishSVG = `
-    <g class="fish" opacity="0">
-      <title>${esc(stat.tip)}</title>
-      ${fade}
-      <defs>${clips}</defs>
-      <animateMotion
-        dur="${dur}"
-        repeatCount="indefinite"
-        begin="${begin}"
-        calcMode="spline"
-        keyPoints="${list(swim.motion.keyPoints)}"
-        keyTimes="${list(swim.motion.keyTimes)}"
-        keySplines="${swim.motion.keySplines.join(';')}"
-        path="${route.d}"
-      />
-      <g>
-        <animateTransform attributeName="transform" type="rotate" values="${tight(swim.pitch.values.join(';'))}"
-          dur="${dur}" repeatCount="indefinite" begin="${begin}"/>
-        <g transform="scale(${+scale.toFixed(3)})">
-          ${parts}
-        </g>
-      </g>
-      ${pill(reach)}
-      ${tip(reach)}
-    </g>
-  `;
-
-    fishElements[index] = fishSVG;
+    // profile mod: all others are bodies in space with movements of their own (lib/animals): each swims, walks or drifts
+    // on a track that suits it, and turns its head first, through the viewer
+    fishElements[index] = renderCreature({
+      animal: body, size: m, scale, index, id: k => id(k), width, height, rand: seededRandom, pill, tip, callout, title: esc(stat.tip), fade,
+      bounds: { minY: topY, maxY: floorY }, clear: walkers.length ? 84 : 0, range, ground: height - 9 - label[3] - m.bottom * scale - (depth ? 5 : 0),
+      start: (ways, box) => {                     // of several ways through the tank, the one that crosses the others least
+        const around = [Math.min(box[0], label[0]), box[1], Math.max(box[2], label[2]), box[3] + label[3]];
+        const best = ways.map(score => ({ score, ...startPhase(score.positionAt, score.seconds, around, taken, seededRandom(index * 7 + 3)) })).reduce((a, b) => (b.cost < a.cost ? b : a));
+        best.boxes.forEach((b, i) => taken[i].push(b));
+        return best;
+      },
+    }).svg;
   });
 
   // profile mod: Circuit Lab water (three stops from the theme) instead of one colour shaded
@@ -422,4 +307,4 @@ function generateAquariumSVG(languageStats, options = {}) {
   return svg;
 }
 
-module.exports = { generateAquariumSVG, buildFishRoute, readable, TANKS, tankFor, fishSize, fitting, LONGEST };
+module.exports = { generateAquariumSVG, readable, TANKS, tankFor, fishSize, fitting, LONGEST };

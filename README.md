@@ -3,7 +3,7 @@
   so it follows the viewer's GitHub theme, and every one of them is generated inside this repo:
   · Cards, waves, ID card, schematic, city, aquarium → profile/cards/*.svg   (python profile/render.py)
   · Aquarium engine  → profile/vendor/fish-tank/      (GitHub-Fish-Tank, MIT, run by render.py with Node)
-  · Which fish swim  → AQUARIUM.md                    (write yes in its Blocked column to take one out)
+  · Its animals      → AQUARIUM.md                    (write yes in its Blocked column to take one out)
   · Space shooter    → profile/cards/shooter-*.webp   (python profile/shooter.py, gh-space-shooter, MIT)
   · Media            → assets/                        (python profile/build_assets.py, from the originals)
   Data is public GitHub data, plus one total per language for the code in my private repositories (aquarium).
@@ -82,10 +82,10 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/aquarium-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/aquarium-light.svg">
-  <img alt="Language aquarium: each fish is a programming language from my repositories, sized by its share of the code, with its logo and name" src="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/aquarium-light.svg" width="100%">
+  <img alt="Language aquarium: each animal is a programming language from my repositories, picked to fit its logo or name and sized by its share of the code" src="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/aquarium-light.svg" width="100%">
 </picture>
 
-<p align="center"><sub>Want to hover the fish? Open the tank on its own: <a href="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/aquarium-dark.svg">dark</a> · <a href="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/aquarium-light.svg">light</a></sub></p>
+<p align="center"><sub>Want to hover over the animals? Open the tank on its own: <a href="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/aquarium-dark.svg">dark</a> · <a href="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/aquarium-light.svg">light</a></sub></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Shib-Sankar-Das/Shib-Sankar-Das/main/profile/cards/shooter-dark.webp">

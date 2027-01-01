@@ -4,9 +4,9 @@
     python profile/fetch_languages.py v9.8.2     # a given release
 
 Writes profile/vendor/fish-tank/lib/linguist.json (each language's type, official colour and group) and
-Linguist's licence next to the tank's. lib/species.js designs a fish for every language in the table.
-The cards never need the network for this, and a language newer than the table still gets a fish of its
-own, so running this by hand once in a while is enough.
+Linguist's licence next to the tank's. lib/animals/which.js picks an animal for every language in the table.
+The cards never need the network for this, and a language newer than the table still gets an animal of
+its own, so running this by hand once in a while is enough.
 """
 from __future__ import annotations
 
