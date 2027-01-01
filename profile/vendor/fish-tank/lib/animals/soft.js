@@ -10,11 +10,15 @@ const { clamp, lerp, rad, smooth, table, along, axes, place, outline, loft, tube
 /** How far it is squeezed (0 … 1): quickly together, slowly open again. */
 const SQUEEZE = .32;
 const squeeze = phase => { const t = ((phase % 1) + 1) % 1; return t < SQUEEZE ? smooth(t / SQUEEZE) : 1 - smooth((t - SQUEEZE) / (1 - SQUEEZE)); };
-/** The way it makes in a beat compared with an even pace: ahead after the squeeze, back before the next one. */
-const surge = (n, far) => { const v = Array.from({ length: 60 }, (_, i) => squeeze(i / 60 - .12)), mean = v.reduce((a, b) => a + b, 0) / 60, x = [0]; v.forEach(s => x.push(x[x.length - 1] + (s - mean) / 60)); const m = x.reduce((a, b) => a + b, 0) / x.length; return Array.from({ length: n }, (_, i) => (x[Math.round(i / n * 60)] - m) * far); };
+/**
+ * The way it makes in a beat compared with an even pace: ahead after the squeeze, back before the next one. It starts and ends at 0,
+ * so nothing moves when a turn follows, or when the picture is mirrored after it.
+ */
+const surge = (n, far) => { const v = Array.from({ length: 60 }, (_, i) => squeeze(i / 60 - .12)), mean = v.reduce((a, b) => a + b, 0) / 60, x = [0]; v.forEach(s => x.push(x[x.length - 1] + (s - mean) / 60)); return Array.from({ length: n }, (_, i) => x[Math.round(i / n * 60)] * far); };
 
 const name = sgn => (sgn > 0 ? 'r' : 'l');
-const eyeOf = (g, id, p, f, r, line, on = true, iris = '#F8FAFC') => g.stamp(id, p, [Math.min(1, Math.max(0, f) * 1.3), 1], [[0, 0, r * 1.2, line], [0, 0, r, iris], [0, 0, r * .66, '#0B0F14'], [-.24 * r, -.3 * r, r * .26, '#ffffff']], { on: on && f > .1 });
+// (the left eye is the mirror image of the right one, and so is the light in it)
+const eyeOf = (g, sgn, p, f, r, line) => g.stamp(`eye${name(sgn)}`, p, [sgn * Math.min(1, Math.max(0, f) * 1.3), 1], [[0, 0, r * 1.2, line], [0, 0, r, '#F8FAFC'], [0, 0, r * .66, '#0B0F14'], [-.24 * r, -.3 * r, r * .26, '#ffffff']], { on: f > .1 });
 
 // ---------- jellyfish ----------
 /** @param {{dots?:string[], arms:number, fringe:number, tall:number, long:number}} o  dots: colours of the three rings that shine through */
@@ -64,7 +68,7 @@ function dumbo(color) {
     [1, -1].forEach(sgn => { if (turning || sgn !== near) ears(sgn, 'back', sgn !== near); });
     // arms under the skirt: only their tips look out, and curl
     const arms = Array.from({ length: 8 }, (_, i) => { return rad(22.5 + 45 * i); }).map(a => {
-      const P = [[.14, .4], [.02, .43], [-.07, .45], [-.13, .5], [-.14, .57]].map(([h, r], j) => { const k = 1 + .2 * Math.sin(E.TAU * (phase - .2 - .11 * j)) * (.3 + .2 * j); return cam.flat(at([Math.cos(a) * r * k, h + .014 * j * Math.sin(E.TAU * (phase - .3) + a * 2), Math.sin(a) * r * k])); });
+      const P = [[.14, .4], [.02, .43], [-.07, .45], [-.13, .5], [-.14, .57]].map(([h, r], j) => { const k = 1 + .2 * Math.sin(E.TAU * (phase - .2 - .11 * j)) * (.3 + .2 * j); return cam.flat(at([Math.cos(a) * r * k, h + .014 * j * Math.sin(E.TAU * (phase - .3) + 1.8 * Math.cos(a)), Math.sin(a) * r * k])); });
       return tube(P, s => lerp(.062, .014, s));
     });
     g.shapes('arms', arms, { fill: E.dark(color, .15), stroke: line, width: .01 });
@@ -73,7 +77,7 @@ function dumbo(color) {
     g.lines('web', [-66, -22, 22, 66].map(d => E.onSkin(body, cam, [.6, .78, .98].map(s => [s, rad(90 - y * 180 / Math.PI + d) ]))), { stroke: deep, width: .016, opacity: .55 });
     [1, -1].forEach(sgn => {
       const s = .46, a = sgn * rad(54), f = E.dot(E.normal(body, s, a), cam.toward);
-      if (turning || f > .1) eyeOf(g, `eye${name(sgn)}`, cam.flat(E.skin(body.at(s), a)), f, .052, line);
+      if (turning || f > .1) eyeOf(g, sgn, cam.flat(E.skin(body.at(s), a)), f, .052, line);
     });
     // the funnel it breathes through: a short trunk
     const F = [[.26, .37], [.4, .33], [.46, .24 + .02 * Math.sin(E.TAU * phase)], [.47, .17 + .03 * Math.sin(E.TAU * (phase - .1))]].map(([x, h]) => cam.flat(at([x, h, 0])));
@@ -118,7 +122,7 @@ function jetter(color, { kind = 'octopus' } = {}) {
     if (g.fine) for (const sgn of turning ? [1, -1] : [near]) { const rnd = E.chance(7), P = Array.from({ length: 9 }, () => [.1 + .5 * rnd(), sgn * rad(20 + 90 * rnd())]); g.dots(`spots${name(sgn)}`, P.map(q => E.onSkin(body, cam, [q], .94)[0]), .014, { on: E.dot(E.normal(body, .4, sgn * Math.PI / 2), cam.toward) > .1, fill: deep, opacity: .55 }); }
     [1, -1].forEach(sgn => {
       const s = squid ? .9 : .84, a = sgn * rad(squid ? 84 : 58), f = E.dot(E.normal(body, .5, a), cam.toward);
-      if (turning || sgn === near) eyeOf(g, `eye${name(sgn)}`, cam.flat(E.skin(body.at(s), a, squid ? 1 : 1.06)), f, squid ? .036 : .046, line);
+      if (turning || sgn === near) eyeOf(g, sgn, cam.flat(E.skin(body.at(s), a, squid ? 1 : 1.06)), f, squid ? .036 : .046, line);
     });
     [1, -1].forEach(sgn => { if (turning || sgn === near) fins(sgn, 'front', before(sgn)); });
   };
@@ -148,7 +152,7 @@ function cuttlefish(color, { second = E.shift(color, 50) } = {}) {
     for (let k = 0; k < n; k++) { const s = .34 + .66 * (((k + phase) / n) % 1); g.shape(`band${k}`, E.onSkin(body, cam, strip(k), .97), { fill: second, opacity: .8, on: s > .36 && s < .985 }); }
     [1, -1].forEach(sgn => {
       const a = sgn * rad(66), f = E.dot(E.normal(body, .2, a), cam.toward), p = cam.flat(E.skin(body.at(.17), a, 1.02));
-      if (turning || sgn === near) { g.stamp(`eye${name(sgn)}`, p, [Math.min(1, Math.max(0, f) * 1.3), 1], [[0, 0, .05, line], [0, 0, .041, '#f6e7b4'], [-.016, .004, .013, '#0B0F14', .013], [.016, .004, .013, '#0B0F14', .013], [0, .012, .02, '#0B0F14', .009]], { on: f > .1 }); }
+      if (turning || sgn === near) { g.stamp(`eye${name(sgn)}`, p, [sgn * Math.min(1, Math.max(0, f) * 1.3), 1], [[0, 0, .05, line], [0, 0, .041, '#f6e7b4'], [-.016, .004, .013, '#0B0F14', .013], [.016, .004, .013, '#0B0F14', .013], [0, .012, .02, '#0B0F14', .009]], { on: f > .1 }); }
     });
     [1, -1].forEach(sgn => { if (turning || sgn === near) fins(sgn, 'front', before(sgn)); });
   };
@@ -189,7 +193,7 @@ function nautilus(color, { shellColor = E.mix('#fbf4e4', color, .06) } = {}) {
       const eye = [-.0, -.06, sgn * .0];
       g.lines(`spiral${name(sgn)}`, [Array.from({ length: 8 }, (_, i) => { const a = rad(330 - 46 * i), r = .15 * Math.exp(-.24 * i); return cam.flat(at([-.05 + Math.cos(a) * r, .05 + Math.sin(a) * r, sgn * .245])); })], { on, stroke: deep, width: .014 });
       const f = E.dot(E.unit(along([0, 0, 0], [A.r, sgn], [A.f, .5])), cam.toward);
-      g.stamp(`eye${name(sgn)}`, cam.flat(at([.235, -.07, sgn * .175])), [Math.min(1, Math.max(0, f) * 1.3), 1], [[0, 0, .058, line], [0, 0, .048, '#fff6df'], [.006, 0, .014, '#0B0F14', .034], [-.014, -.018, .01, '#ffffff']], { on: f > .1 });
+      g.stamp(`eye${name(sgn)}`, cam.flat(at([.235, -.07, sgn * .175])), [-sgn * Math.min(1, Math.max(0, f) * 1.3), 1], [[0, 0, .058, line], [0, 0, .048, '#fff6df'], [.006, 0, .014, '#0B0F14', .034], [-.014, -.018, .01, '#ffffff']], { on: f > .1 });
     });
     // the hood: a leathery lid over the opening
     const hood = [[.0, .2], [.12, .25], [.25, .17], [.33, .03], [.27, -.01], [.15, .05], [.05, .1]];

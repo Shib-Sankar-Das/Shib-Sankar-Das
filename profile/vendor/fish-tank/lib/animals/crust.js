@@ -87,7 +87,7 @@ function crab(color, { claw = color, round = false } = {}) {
     for (const sgn of [1, -1]) {
       const root = at(sgn * .095, .17, .08), sway = .016 * Math.sin(E.TAU * (wave + .25 * sgn)), tip = at(sgn * .125 + sway, .29 - .012 * Math.cos(E.TAU * 2 * (phase + wave)), .1), p = cam.flat(tip);
       g.lines(`stalk${sgn > 0 ? 'r' : 'l'}`, [[cam.flat(root), p]], { stroke: E.dark(color, .25), width: .04 });
-      g.stamp(`eye${sgn > 0 ? 'r' : 'l'}`, p, [1, 1], [[0, 0, .043, '#0B0F14'], [-.013, -.015, .014, '#ffffff']]);
+      g.stamp(`eye${sgn > 0 ? 'r' : 'l'}`, p, [sgn, 1], [[0, 0, .043, '#0B0F14'], [-.013, -.015, .014, '#ffffff']]);
     }
     // the claws: an arm with an elbow, a palm and two fingers bent like a C; the upper one opens and snaps shut
     for (const sgn of [1, -1]) {
@@ -166,7 +166,7 @@ function lobster(color, { claws = true, slim = 1 } = {}) {
     // eyes and antennae
     for (const sgn of [-near, near]) {
       const p = flat([.34, .055, sgn * .035]);
-      g.stamp(`eye${name(sgn)}`, p, [1, 1], [[0, 0, .02, '#0B0F14'], [-.006, -.007, .006, '#ffffff']]);
+      g.stamp(`eye${name(sgn)}`, p, [sgn, 1], [[0, 0, .02, '#0B0F14'], [-.006, -.007, .006, '#ffffff']]);
     }
     const feel = sgn => Array.from({ length: 9 }, (_, i) => { const t = i / 8, b = .1 * Math.sin(E.TAU * (phase + idle + spin + swap(sgn, 0, .4, spin) - .3 * t)) * t; return flat([.37 + .28 * t - .66 * t * t, .02 + .52 * t - .12 * t * t + b * .5, sgn * (.03 + (.22 + b) * t)]); });
     g.lines('antennae', [feel(1), feel(-1)], { stroke: E.light(color, .15), width: .011 });
@@ -246,7 +246,7 @@ function hermit(color, { house = 'shell', cup = house === 'cup' ? '#f4efe6' : E.
     for (const sgn of [-near, near]) {
       const p0 = flat([.4, .23, sgn * .04]), p = flat([.47, .35 + .012 * Math.sin(E.TAU * (idle * 2 + phase + spin + .25)), sgn * .065]);
       g.lines(`stalk${name(sgn)}`, [[p0, p]], { stroke: E.light(color, .3), width: .034 });
-      g.stamp(`eye${name(sgn)}`, p, [1, 1], [[0, 0, .034, '#0B0F14'], [-.01, -.012, .011, '#ffffff']]);
+      g.stamp(`eye${name(sgn)}`, p, [sgn, 1], [[0, 0, .034, '#0B0F14'], [-.01, -.012, .011, '#ffffff']]);
     }
     const feel = sgn => Array.from({ length: 7 }, (_, i) => { const t = i / 6, b = .06 * Math.sin(E.TAU * (phase + 2 * idle + spin + swap(sgn, 0, .4, spin) - .3 * t)) * t; return flat([.43 + .5 * t, .2 + .3 * t - .22 * t * t + b, sgn * (.05 + .17 * t)]); });
     g.lines('antennae', [feel(1), feel(-1)], { stroke: E.light(color, .2), width: .012 });
@@ -296,7 +296,7 @@ function shrimp(color, { second = E.light(color, .55) } = {}) {
     g.lines('whiskers', [1, -1].map(sgn => [flat(.06, [.02, 0, sgn * .015]), flat(.06, [.1, .0 + .01 * Math.sin(E.TAU * phase), sgn * .03]), flat(.06, [.19, -.03 + .015 * Math.sin(E.TAU * (phase - .2)), sgn * .05])]), { stroke: E.light(color, .12), width: .009 });
     for (const sgn of turning ? [-near, near] : [near]) {
       const f = E.dot(E.unit(along([0, 0, 0], [A.r, sgn], [A.f, .55], [A.u, .2])), cam.toward);
-      g.stamp(`eye${name(sgn)}`, flat(.1, [.02, .045, sgn * .046]), [Math.min(1, Math.max(0, f) * 1.5), 1], [[0, 0, .03, line], [0, 0, .025, '#0B0F14'], [-.007, -.009, .008, '#ffffff']], { on: f > .1 });
+      g.stamp(`eye${name(sgn)}`, flat(.1, [.02, .045, sgn * .046]), [sgn * Math.min(1, Math.max(0, f) * 1.5), 1], [[0, 0, .03, line], [0, 0, .025, '#0B0F14'], [-.007, -.009, .008, '#ffffff']], { on: f > .1 });
     }
     for (const sgn of turning ? [-near, near] : [near]) { paddles(sgn, 'near'); legs(sgn, 'near'); }
   };

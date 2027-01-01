@@ -3,6 +3,7 @@
 // An animal draws itself on a Sheet for one moment: shapes, lines, dots and stamps, each with a name that stays the same
 // from moment to moment. `still` shows one moment, `moving` animates them all. To keep the picture small, everything is written in
 // whole numbers (one is UNIT of a pixel), and a moment that lies on the straight way between two others is left out.
+// A part that is not to be seen all the time (a fin that comes from behind the body to the front of it) fades in and out while it moves on.
 'use strict';
 
 const { pathData, ovalData, num, rgb } = require('./engine');
@@ -11,13 +12,15 @@ const UNIT = 0.2;
 const STYLE = { fill: 'fill', stroke: 'stroke', width: 'stroke-width', opacity: 'opacity', fillOpacity: 'fill-opacity', cap: 'stroke-linecap', join: 'stroke-linejoin' };
 const round2 = v => +v.toFixed(2);
 
+const area = P => Math.abs(P.reduce((sum, [x, y], i) => { const [u, v] = P[(i + 1) % P.length]; return sum + x * v - u * y; }, 0)) / 2;
+
 class Sheet {
   constructor() { this.parts = new Map(); this.defs = new Map(); this.fine = true; }
   put(id, part) { if (this.parts.has(id)) throw new Error(`two parts are called ${id}`); this.parts.set(id, part); return this; }
   /** A filled outline through the points P. `corners`: where it has a sharp corner; `on`: false = not to be seen now. */
-  shape(id, P, { corners = [], on = true, ...style }) { return this.put(id, { lines: [P], corners: [corners], closed: true, on, style }); }
-  /** Several outlines that look the same, in one path. items: [{points, corners}] */
-  shapes(id, items, { on = true, ...style }) { return this.put(id, { lines: items.map(i => i.points), corners: items.map(i => i.corners || []), closed: true, on, style }); }
+  shape(id, points, { corners = [], ...style }) { return this.shapes(id, [{ points, corners }], style); }
+  /** Several outlines that look the same, in one path. items: [{points, corners}]. (A mark that has gone round the edge is folded up to nothing.) */
+  shapes(id, items, { on = true, ...style }) { return this.put(id, { lines: items.map(i => i.points), corners: items.map(i => i.corners || []), closed: true, on: on && (!!style.stroke || items.some(i => area(i.points) > 1e-4)), style }); }
   /** Smooth strokes, all in one path. */
   lines(id, lines, { on = true, corners = [], ...style }) { return this.put(id, { lines, corners: lines.map(() => corners), closed: false, on, style: { fill: 'none', cap: 'round', ...style } }); }
   /** Round dots of one size (radius r), all in one path. */
@@ -56,40 +59,6 @@ function still(sheet, scale = 1, prefix = 'x-') {
   return `<g transform="scale(${UNIT})"><defs>${definitions([sheet], k, prefix)}</defs>${body.replace(/url\(#@/g, `url(#${prefix}`)}</g>`;
 }
 
-/**
- * Points an outline can do without: in every moment they lie (nearly) where a smooth line through their neighbours runs anyway.
- * So a small animal is drawn with few points and a big one with many.
- * @param {number[][][]} moments  the same outline in all moments (units)   @returns {number[]} places to keep
- */
-function keep(moments, closed, corners, tolerance) {
-  let list = moments[0].map((_, i) => i);
-  const fixed = new Set(closed ? corners : [0, list.length - 1, ...corners]);
-  for (let pass = 0; pass < 3; pass++) {
-    const n = list.length, out = new Set();
-    for (let k = 0; k < n; k++) {
-      if (n - out.size <= (closed ? 5 : 3)) break;
-      if (fixed.has(list[k]) || out.has(k - 1) || (closed && k === n - 1 && out.has(0))) continue;
-      // two neighbours on each side, but never across a corner
-      const near = (d, count) => { const r = []; for (let j = k + d; r.length < count; j += d) { if (!closed && (j < 0 || j >= n)) break; const i = list[(j + n) % n]; r.push(i); if (fixed.has(i)) break; } return r; };
-      const before = near(-1, 2), after = near(1, 2), around = [...before, ...after];
-      if (!before.length || !after.length || around.length < 3) { if (!(before.length && after.length)) continue; }
-      const far = moments.reduce((worst, P) => {
-        if (worst > tolerance) return worst;
-        const p = P[list[k]], t = i => Math.hypot(P[i][0] - p[0], P[i][1] - p[1]) || 1e-6, at = [], a0 = t(before[0]), b0 = t(after[0]);
-        at.push(-a0); if (before[1] !== undefined) at.push(-a0 - Math.hypot(P[before[1]][0] - P[before[0]][0], P[before[1]][1] - P[before[0]][1]) - 1e-6);
-        at.push(b0); if (after[1] !== undefined) at.push(b0 + Math.hypot(P[after[1]][0] - P[after[0]][0], P[after[1]][1] - P[after[0]][1]) + 1e-6);
-        let x = 0, y = 0;
-        around.forEach((i, m) => { let w = 1; at.forEach((v, j) => { if (j !== m) w *= -v / (at[m] - v); }); x += w * P[i][0]; y += w * P[i][1]; });
-        return Math.max(worst, Math.hypot(x - p[0], y - p[1]));
-      }, 0);
-      if (far <= tolerance) out.add(k);
-    }
-    if (!out.size) break;
-    list = list.filter((_, k) => !out.has(k));
-  }
-  return list;
-}
-
 const num3 = v => { const t = v.toFixed(4).replace(/\.?0+$/, '').replace(/^0\./, '.'); return t === '' ? '0' : t; };
 
 /** Which of the moments a..b are needed: the others lie (nearly) on the way between their neighbours. */
@@ -125,20 +94,17 @@ function moving(sheets, scale, prefix, { dur, tolerance: TOLERANCE = 1.1 }) {
     return { first: text(stops[0]), animation: `<${tag} attributeName="${attribute}" values="${stops.map(text).join(';')}"${even ? '' : ` keyTimes="${at.map(i => num3(i / last)).join(';')}"`}${clock}/>` };
   };
   const body = ids.map(id => {
-    let parts = sheets.map(s => s.parts.get(id));
-    const on = parts.map(p => !!(p && p.on)), some = parts.filter((p, i) => on[i]);
-    if (!some.length) return '';
-    if (some[0].lines) {
-      const kept = some[0].lines.map((l, i) => (l.length < 5 ? null : keep(some.map(p => p.lines[i].map(([x, y]) => [x * k, y * k])), some[0].closed, some[0].corners[i], TOLERANCE * .8)));
-      parts = parts.map(p => p && p.lines && p.on ? { ...p, lines: p.lines.map((l, i) => (kept[i] ? kept[i].map(j => l[j]) : l)), corners: p.corners.map((c, i) => (kept[i] ? c.map(j => kept[i].indexOf(j)) : c)) } : p);
-    }
-    const first = parts.find((p, i) => on[i]), rows = parts.map((p, i) => (on[i] ? numbersOf(p).map(v => v * k) : null));
-    const few = on.map((v, i) => i === 0 || v !== on[i - 1]);
-    const flicker = on.every(Boolean) ? '' : `<animate attributeName="display" calcMode="discrete" values="${on.filter((_, i) => few[i]).map(v => (v ? 'inline' : 'none')).join(';')}"` +
-      ` keyTimes="${on.map((_, i) => i).filter(i => few[i]).map(i => num3(Math.max(0, i - (on[i] && i ? .5 : i ? .5 : 0)) / last)).join(';')}"${clock}/>`;
+    const parts = sheets.map(s => s.parts.get(id));
+    const on = parts.map(p => !!(p && p.on));
+    if (!on.some(Boolean)) return '';
+    // it comes within one step and goes one step later than it could, so that whatever takes its place is there by then
+    const level = on.map((v, i) => +(v || (i > 0 && i < last && on[i - 1]))), drawn = parts.map((p, i) => !!p && !!(level[i] || level[i - 1] || level[i + 1]));
+    const first = parts.find((p, i) => on[i]), rows = parts.map((p, i) => (drawn[i] ? numbersOf(p).map(v => v * k) : null)), full = first.style.opacity === undefined ? 1 : first.style.opacity;
+    const few = level.map((v, i) => i).filter(i => i === 0 || i === last || level[i] !== level[i - 1] || level[i] !== level[i + 1]);
+    const fade = level.every(Boolean) ? '' : `<animate attributeName="opacity" values="${few.map(i => num3(round2(level[i] * full))).join(';')}"${few.length === last + 1 ? '' : ` keyTimes="${few.map(i => num3(i / last)).join(';')}"`}${clock}/>`;
     if (first.stamp) {
       const move = track(rows, i => `${Math.round(rows[i][0])} ${Math.round(rows[i][1])}`.replace(' -', '-'), 'transform', TOLERANCE, 'animateTransform');
-      const shape = (c, n) => parts.map((p, i) => (on[i] ? c(p.at).map(v => v * n) : null));
+      const shape = (c, n) => parts.map((p, i) => (drawn[i] ? c(p.at).map(v => v * n) : null));
       const turnRows = shape(a => [a[4]], .3), sizeRows = shape(a => [a[2], a[3]], 20), two = v => num3(round2(v));
       const turn = track(turnRows, i => `${Math.round(parts[i].at[4])}`, 'transform', TOLERANCE, 'animateTransform'), squeeze = track(sizeRows, i => `${two(parts[i].at[2])} ${two(parts[i].at[3])}`, 'transform', TOLERANCE, 'animateTransform');
       const typed = (a, type) => a.replace('attributeName="transform"', `attributeName="transform" type="${type}"`);
@@ -147,11 +113,11 @@ function moving(sheets, scale, prefix, { dur, tolerance: TOLERANCE = 1.1 }) {
       else if (squeeze.first !== '1 1') inner = `<g transform="scale(${squeeze.first})">${inner}</g>`;
       if (turn.animation) inner = `<g>${typed(turn.animation, 'rotate')}${inner}</g>`;
       else if (turn.first !== '0') inner = `<g transform="rotate(${turn.first})">${inner}</g>`;
-      return `<g${move.animation ? '' : ` transform="translate(${move.first})"`}>${flicker}${typed(move.animation, 'translate')}${inner}</g>`;
+      return `<g${move.animation ? '' : ` transform="translate(${move.first})"`}>${fade}${typed(move.animation, 'translate')}${inner}</g>`;
     }
     // (a limb that comes round from the far side gets lighter on the way)
-    const tone = parts.every((p, i) => !on[i] || p.style.fill === first.style.fill) ? '' : track(parts.map((p, i) => (on[i] ? rgb(p.style.fill) : null)), i => parts[i].style.fill, 'fill', 10).animation;
-    const d = track(rows, i => dataOf(parts[i], k), 'd'), inside = d.animation + tone + flicker;
+    const tone = parts.every((p, i) => !drawn[i] || p.style.fill === first.style.fill) ? '' : track(parts.map((p, i) => (drawn[i] ? rgb(p.style.fill) : null)), i => parts[i].style.fill, 'fill', 10).animation;
+    const d = track(rows, i => dataOf(parts[i], k), 'd'), inside = d.animation + tone + fade;
     return `<path d="${d.first}"${attributes(first.style, k)}${inside ? `>${inside}</path>` : '/>'}`;
   }).filter(Boolean).join('\n          ');
   return { body: body.replace(/url\(#@/g, `url(#${prefix}`), defs: definitions(sheets, k, prefix) };

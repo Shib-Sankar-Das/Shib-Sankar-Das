@@ -49,7 +49,7 @@ function ray(spec, color, { tint = null } = {}) {
     if (spec.horns) for (const sgn of [1, -1]) g.shape(`horn${sgn > 0 ? 'r' : 'l'}`, E.tube([0, .5, 1].map(t => cam.flat(place([0, lift, 0], A, [spec.nose - .04 + .15 * t, -.01 - .05 * t, sgn * (.13 - .02 * t)]))), t => lerp(.03, .014, t)).points, { fill: tint ? E.dark(tint[1], .12) : E.dark(color, .08), stroke: line, width: .01 });
     for (const sgn of [1, -1]) {
       const p = place([0, lift, 0], A, [spec.nose - .08, .045, sgn * .125]), f = E.dot(E.unit(along([0, 0, 0], [A.r, sgn], [A.u, .5], [A.f, .3])), cam.toward);
-      if (turning || f > .1) g.stamp(`eye${sgn > 0 ? 'r' : 'l'}`, cam.flat(p), [Math.min(1, Math.max(0, f) * 1.4), 1], [[0, 0, .03, line], [0, 0, .023, '#F8FAFC'], [.003, 0, .015, '#0B0F14'], [-.004, -.006, .006, '#ffffff']], { on: f > .1 });
+      if (turning || f > .1) g.stamp(`eye${sgn > 0 ? 'r' : 'l'}`, cam.flat(p), [sgn * Math.min(1, Math.max(0, f) * 1.4), 1], [[0, 0, .03, line], [0, 0, .023, '#F8FAFC'], [.003, 0, .015, '#0B0F14'], [-.004, -.006, .006, '#ffffff']], { on: f > .1 });
     }
   };
 }

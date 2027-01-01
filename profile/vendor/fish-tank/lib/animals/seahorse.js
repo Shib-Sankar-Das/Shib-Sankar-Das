@@ -10,7 +10,7 @@ const LINE = [[-.045, .36, .062, .05], [-.075, .27, .082, .068], [-.06, .17, .10
 
 function seahorse(color, { leafy = false, leaf = E.shift(color, -45) } = {}) {
   const cam = E.camera(12), line = E.dark(color, .58), deep = E.dark(color, .32), pale = E.light(color, .5);
-  return function pose(g, { phase, yaw, turning = false }) {
+  return function pose(g, { phase, wave = phase, yaw, turning = false }) {
     const y = yaw(0), A = axes(y), near = Math.cos(y) > 0 ? 1 : -1, sway = Math.sin(E.TAU * phase), fine = g.fine;
     const nod = .05 * Math.sin(E.TAU * (phase - .15)), at = ([a, b, c]) => place([0, .012 * sway, 0], A, [a, b, c]);
     // the tail curls and uncurls a little, and swings after the body in a turn
@@ -22,9 +22,9 @@ function seahorse(color, { leafy = false, leaf = E.shift(color, -45) } = {}) {
     });
     const H = axes(y, -.1 + nod), neck = at([-.03, .42, 0]), hp = v => along(neck, [H.f, v[0]], [H.u, v[1]], [H.r, v[2]]);
 
-    // the fin on its back: a ripple runs along its edge
+    // the fin on its back: a ripple runs along its edge, from side to side (`wave`) and a little up and down
     const root = [.27, .2, .12, .03, -.05].map(h => { const i = trunk.reduce((m, q, j) => (Math.abs(dense[j][1] - h) < Math.abs(dense[m][1] - h) ? j : m), 0), q = trunk[i]; return [q, h]; });
-    const rim = root.map(([q, h], i) => { const l = [.03, .12, .15, .13, .03][i], w = .05 * Math.sin(E.TAU * (3 * phase - .28 * i)); return cam.flat(along(q.p, [q.u, q.h + l], [q.r, w], [q.B.u, .35 * w])); });
+    const rim = root.map(([q, h], i) => { const l = [.03, .12, .15, .13, .03][i], w = t => .05 * Math.sin(E.TAU * (3 * t - .28 * i)); return cam.flat(along(q.p, [q.u, q.h + l], [q.r, w(wave)], [q.B.u, .35 * w(phase)])); });
     const inner = root.map(([q]) => cam.flat(along(q.p, [q.u, q.h * .7])));
     g.shape('fin', [...inner, ...rim.slice().reverse()], { corners: [0, 4, 5, 9], fill: pale, stroke: line, width: .009, opacity: .88, join: 'round' });
     if (fine) g.lines('finrays', [1, 2, 3].map(i => [inner[i], rim[i]]), { stroke: line, width: .007, opacity: .6 });
@@ -45,12 +45,12 @@ function seahorse(color, { leafy = false, leaf = E.shift(color, -45) } = {}) {
     const skull = loft(s => ({ p: hp([.095 - .2 * s, .02, 0]), ...H, top: table3(s, [[0, .03], [.3, .078], [.65, .085], [1, .05]]), bottom: table3(s, [[0, .03], [.4, .072], [1, .075]]), side: table3(s, [[0, .03], [.45, .07], [1, .05]]) }), 10, 14);
     const flick = rad(28 * Math.sin(E.TAU * 3 * phase)), a = rad(70), faces = sgn => E.dot(E.normal(skull, .42, sgn * a), cam.toward);
     const cheek = (sgn, where, on) => g.shape(`cheek${where}${sgn > 0 ? 'r' : 'l'}`, [[0, .03], [-.05, .05], [-.085, .01], [-.07, -.045], [0, -.03]].map(([x, h]) => cam.flat(hp([-.085 + x * Math.cos(flick), h, sgn * (.05 - x * Math.sin(flick + .5))]))), { on, corners: [0, 4], fill: pale, stroke: line, width: .008, opacity: .9 });
-    if (turning) for (const sgn of [1, -1]) cheek(sgn, 'back', faces(sgn) <= 0);       // behind the head while it looks away from us
+    for (const sgn of [1, -1]) if (turning || sgn !== near) cheek(sgn, 'back', faces(sgn) <= 0);       // behind the head while it looks away from us
     g.shape('head', outline(cam, [skull.mesh], 14), { fill: g.shade('head', [0, -.54, 0, -.34], [[0, E.light(color, .28)], [1, color]]), stroke: line, width: .011 });
     for (const sgn of [1, -1]) {
       if (!turning && sgn !== near) continue;
       const f = faces(sgn), p = cam.flat(E.skin(skull.at(.42), sgn * a));
-      g.stamp(`eye${sgn > 0 ? 'r' : 'l'}`, p, [Math.min(1, Math.max(0, f) * 1.3), 1], [[0, 0, .036, line], [0, 0, .029, '#fff3c9'], [0, 0, .018, '#0B0F14'], [-.007, -.009, .007, '#ffffff']], { on: f > .1 });
+      g.stamp(`eye${sgn > 0 ? 'r' : 'l'}`, p, [sgn * Math.min(1, Math.max(0, f) * 1.3), 1], [[0, 0, .036, line], [0, 0, .029, '#fff3c9'], [0, 0, .018, '#0B0F14'], [-.007, -.009, .007, '#ffffff']], { on: f > .1 });
       cheek(sgn, 'front', f > 0);
     }
   };

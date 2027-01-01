@@ -68,8 +68,8 @@ function turtle(color) {
     [1, -1].forEach(sgn => {
       if (!turning && sgn !== near) return;
       const a = sgn * rad(72), f = E.clamp(E.dot(E.normal(head, .42, a), cam.toward));
-      g.stamp(`eye${sgn > 0 ? 'r' : 'l'}`, cam.flat(E.skin(head.at(.42), a)), [Math.min(1, f * 1.3), 1], [[0, 0, .024, c.line], [0, 0, .018, '#14110c'], [-.006, -.007, .007, '#ffffff']], { on: f > .1 });
-      if (fine) g.lines(`beak${sgn > 0 ? 'r' : 'l'}`, [onSkin(head, cam, [[.03, sgn * rad(112)], [.2, sgn * rad(104)], [.4, sgn * rad(108)]])], { stroke: c.line, width: .012 });
+      g.stamp(`eye${sgn > 0 ? 'r' : 'l'}`, cam.flat(E.skin(head.at(.42), a)), [sgn * Math.min(1, f * 1.3), 1], [[0, 0, .024, c.line], [0, 0, .018, '#14110c'], [-.006, -.007, .007, '#ffffff']], { on: f > .1 });
+      if (fine) g.lines(`beak${sgn > 0 ? 'r' : 'l'}`, [onSkin(head, cam, [[.03, sgn * rad(112)], [.2, sgn * rad(104)], [.4, sgn * rad(108)]])], { on: E.dot(E.normal(head, .2, sgn * rad(106)), cam.toward) > 0, stroke: c.line, width: .012 });
     });
   };
 }

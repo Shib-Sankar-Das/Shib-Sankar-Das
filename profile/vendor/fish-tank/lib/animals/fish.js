@@ -41,7 +41,6 @@ function fish(spec, color) {
     const origin = up ? [o[0], o[1] - lift, o[2]] : [o[0] + Math.sin(a0) * lift, 0, o[2] - Math.cos(a0) * lift];
     const at = s => E.sub(raw(s), origin), frame = s => axes(bearing(clamp(s, 0, end)), pitch(clamp(s, 0, end)), roll);
     const body = loft(s => ({ p: at(s), ...frame(s), top: top(s), bottom: bottom(s), side: side(s), square: spec.square }), 20, 16);
-    const near = Math.cos(yaw(0.25)) > 0 ? 1 : -1;                                // which side faces the viewer: the right one (1) or the left
     const flat = p => cam.flat(p);
 
     // thin fins on the middle line: points [s, height above the edge, corner?], bending sideways with the wave
@@ -82,19 +81,29 @@ function fish(spec, color) {
       g.shape(`${p.name}${where}`, p.points, { corners: corners(p.f.points), on, fill: p.f.fill ? c[p.f.fill] : c.paired || c.fin, stroke: c.edge, width: .011, join: 'round', opacity: where === 'back' ? undefined : p.f.opacity });
       if (p.ribs.length && fine) g.lines(`${p.name}${where}ribs`, p.ribs, { on, stroke: c.ray, width: .009, opacity: .7 });
     };
-    const before = p => (turning ? E.dot(E.normal(body, p.f.s, p.sgn * rad(p.f.angle)), cam.toward) > 0 : p.sgn === near);       // is its root on the side we see?
+    const before = p => E.dot(E.normal(body, p.f.s, p.sgn * rad(p.f.angle)), cam.toward) > 0;       // is its root on the side we see?
     pairs.forEach(p => fins(p, 'back', !before(p)));
 
-    // the body: all of it, then what is drawn on its rear, and in a turn its front once more, which covers the rear
-    const shell = (from, to, n) => (spec.long ? E.sweep(cam, Array.from({ length: n }, (_, i) => { const q = body.at(lerp(from, to, i / (n - 1))); return { ...q, h: (q.top + q.bottom) / 2, w: q.side }; })).points : outline(cam, [body.mesh.slice(0, Math.round(to * 20) + 1)], n, null, true, [body.at(0).p]));
-    g.shape('body', shell(0, 1, spec.long ? 15 : fine ? spec.points || 22 : 14), { corners: spec.long ? [] : undefined, fill: c.body, stroke: c.line, width: .016 });
+    // the body
     const skinOf = (Q, k) => onSkin(body, cam, Q, k);
-    const both = (draw, name, on = true) => [1, -1].forEach(sgn => (turning || sgn === near) && draw(name + (sgn > 0 ? 'r' : 'l'), sgn, on));
+    const both = (draw, name) => [1, -1].forEach(sgn => draw(name + (sgn > 0 ? 'r' : 'l'), sgn));      // (the far side too: one sees a little of it over the back)
     const shows = (s, a) => E.dot(E.normal(body, s, a), cam.toward) > .08;            // that part of the skin faces the viewer
-    const tools = { shows, g, body, cam, skinOf, both, near, turning, stiff: spec.stiff, flat, frame, at, phase, wave, c, top, bottom, side, fine, yaw };
-    if (spec.marks) spec.marks(tools, 'rear');
-    if (turning && !spec.stiff) g.shape('front', shell(0, spec.front || .42, spec.long ? 7 : fine ? 16 : 12), { fill: c.body });
-    if (spec.marks) spec.marks(tools, 'front');
+    const cut = spec.stiff ? 0 : Math.round((spec.front || .42) * 20) / 20;        // where its front ends (a stiff one never hides its rear behind its head)
+    const tools = { shows, g, body, cam, skinOf, both, turning, flat, frame, at, phase, wave, c, top, bottom, side, fine, yaw, cut };
+    if (spec.loose) spec.loose(tools, 'back');
+    const tubeOf = (to, n, less = 0) => E.sweep(cam, Array.from({ length: n }, (_, i) => { const q = body.at(to * i / (n - 1)); return { ...q, h: Math.max(.001, (q.top + q.bottom) / 2 - less), w: Math.max(.001, q.side - less) }; }), { tip: !less }).points;
+    g.shape('body', spec.long ? tubeOf(1, 15) : outline(cam, [body.mesh], fine ? spec.points || 22 : 14, null, true, [body.at(0).p]), { fill: c.body, stroke: c.line, width: .016 });
+    // what is drawn on it. In a turn the head comes before the rear, so the marks of the rear are first, then the front of the body once more (a
+    // little smaller, so that its outline stays), then the marks of the front
+    if (spec.marks && !(turning && !spec.stiff)) spec.marks(tools, 'all');
+    if (turning && !spec.stiff) {
+      const less = .011, slim = q => ({ ...q, top: Math.max(.001, q.top - less), bottom: Math.max(.001, q.bottom - less), side: Math.max(.001, q.side - less) });
+      const thick = body.sections.filter((q, i) => i <= cut * 20 + .5 && q.top + q.bottom > .045).map(q => Array.from({ length: 16 }, (_, j) => skin(slim(q), j / 16 * E.TAU)));
+      if (spec.marks) spec.marks(tools, 'rear');
+      g.shape('front', spec.long ? tubeOf(cut, 7, less) : outline(cam, [thick], fine ? 16 : 12), { corners: spec.long ? [6, 7] : [], on: Math.abs(Math.cos(yaw(0))) < .9, fill: c.body });
+      if (spec.marks) spec.marks(tools, 'front');
+    }
+    if (spec.loose) spec.loose(tools, 'front');
     pairs.forEach(p => fins(p, 'front', before(p)));
     if (spec.cargo) spec.load(tools);
 
@@ -104,7 +113,7 @@ function fish(spec, color) {
     if (spec.mouth) both((id, sgn) => { const [s, a] = spec.mouth[spec.mouth.length >> 1]; g.lines(id, [skinOf(spec.mouth.map(([s, a]) => [s, sgn * rad(a)]))], { on: facing(s, sgn * rad(a)) > 0, stroke: c.line, width: .016 }); }, 'mouth');
     both((id, sgn) => {
       const { s, angle, r, iris = '#F8FAFC', pupil = .62, look = .14 } = spec.eye, a = sgn * rad(angle), f = facing(s, a), w = Math.min(1, f * 1.25);
-      g.stamp(id, flat(skin(body.at(s), a, 1)), [w, 1], [[0, 0, r * 1.18, c.line], [0, 0, r, c.iris || iris], [0, 0, r * pupil, '#0B0F14'], [look * r - .2 * r, -.28 * r, r * .24, '#ffffff']], { on: f > .1 });
+      g.stamp(id, flat(skin(body.at(s), a, 1)), [sgn * w, 1], [[0, 0, r * 1.18, c.line], [0, 0, r, c.iris || iris], [0, 0, r * pupil, '#0B0F14'], [look * r - .2 * r, -.28 * r, r * .24, '#ffffff']], { on: f > .1 });
     }, 'eye');
   };
 }

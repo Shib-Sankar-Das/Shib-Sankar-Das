@@ -61,9 +61,9 @@ function scallop(color, { pearl = false } = {}) {
     // the soft body between the halves, its feelers and its eyes
     const open = wide > 16, edge = (front, k) => Array.from({ length: 9 }, (_, i) => at(Math.PI * (.09 + .82 * i / 8), k, front));
     g.shape('mantle', [...edge(false, .93), ...edge(true, .9).reverse()], { corners: [0, 8, 9, 17], fill: g.shade('mantle', [0, -1, 0, -.1], [[0, '#8a4a50'], [.5, '#4a2530'], [1, '#3a1f28']]) });
-    if (pearl) { const p = at(Math.PI / 2, .93, false), q = at(Math.PI / 2, .9, true); g.stamp('pearl', [lerp(p[0], q[0], .62), lerp(p[1], q[1], .62)], [1, 1], [[0, 0, .085, '#d9d2e6'], [-.008, -.01, .07, '#f2eef8'], [-.026, -.03, .022, '#ffffff']]); }
-    const back = edge(false, .9), near = edge(true, .97), sway = i => .014 * Math.sin(E.TAU * (time + i * .3));
-    g.lines('feelers', [...back.map(([x, y], i) => [[x, y], [x * 1 + sway(i), y + .07]]), ...near.map(([x, y], i) => [[x, y + .01], [x + sway(i + 2), y - .065]])], { on: open, stroke: '#f3d9c8', width: .011, opacity: .85 });
+    if (pearl) { const p = at(Math.PI / 2, .93, false), q = at(Math.PI / 2, .9, true); g.stamp('pearl', [lerp(p[0], q[0], .62), lerp(p[1], q[1], .62)], [1, 1], [[0, 0, .085, '#d9d2e6'], [0, -.012, .07, '#f2eef8'], [0, -.036, .022, '#ffffff']]); }
+    const back = edge(false, .9), near = edge(true, .97), sway = i => .014 * Math.sin(E.TAU * (time + i * .375));        // (even from left to right when it changes its way)
+    g.lines('feelers', [...back.map(([x, y], i) => [[x, y], [x * 1 + sway(i), y + .07]]), ...near.map(([x, y], i) => [[x, y + .01], [x + sway(i + 4), y - .065]])], { on: open, stroke: '#f3d9c8', width: .011, opacity: .85 });
     g.dots('eyes', [...back.map(([x, y]) => [x, y + .022]), ...near.slice(1, -1).map(([x, y]) => [x, y - .012])], .017, { on: open, fill: '#62c4ff' });
     g.shape('front', B.points, { corners: B.corners, fill: g.shade('front', [0, -.9, 0, .05], [[0, E.light(color, .36)], [.55, color], [1, E.dark(color, .25)]]), stroke: line, width: .014, join: 'round' });
     g.lines('ribs', Array.from({ length: N }, (_, i) => { const a = Math.PI * (.03 + .94 * (i + .5) / N); return [.14, .5, .92].map(k => at(a, k, true)); }), { stroke: pale, width: .02, opacity: .65 });

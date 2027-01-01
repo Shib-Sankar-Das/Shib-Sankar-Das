@@ -207,14 +207,19 @@ const num = v => { const t = (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/
 const pack = list => list.reduce((s, v) => { const t = String(Math.round(v) || 0); return s + (s && t[0] !== '-' ? ' ' : '') + t; }, '');     // whole numbers (see UNIT in bake.js)
 const round = p => p.map(v => Math.round(v));
 
-/** Control points of a smooth curve that passes through P; `fixed`: the ends are given (an open curve). */
+/**
+ * Control points of a smooth curve that passes through P; `ends`: they are given (an open curve). None goes farther from its point
+ * than half way to the nearer neighbour: where a near and a far one lie on the same side, the curve would shoot out in a spike.
+ */
 function controls(P, ends) {
-  const n = P.length;
+  const n = P.length, apart = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const reach = P.map((p, i) => .5 * Math.min(apart(p, i > 0 ? P[i - 1] : ends ? ends[0] : P[n - 1]), apart(p, i < n - 1 ? P[i + 1] : ends ? ends[1] : P[0])));
+  const near = (c, i) => { const d = apart(c, P[i]), f = d > reach[i] ? reach[i] / d : 1; return c.map((v, j) => P[i][j] + (v - P[i][j]) * f); };
   let C = P.map(p => [...p]);
   for (let pass = 0; pass < 9; pass++) {
     const before = i => (i > 0 ? mid(C[i - 1], C[i]) : ends ? ends[0] : mid(C[n - 1], C[0]));
     const after = i => (i < n - 1 ? mid(C[i], C[i + 1]) : ends ? ends[1] : mid(C[n - 1], C[0]));
-    C = C.map((c, i) => { const a = before(i), b = after(i); return c.map((v, j) => v + 1.25 * (P[i][j] - (a[j] + 2 * v + b[j]) / 4)); });
+    C = C.map((c, i) => { const a = before(i), b = after(i); return near(c.map((v, j) => v + 1.25 * (P[i][j] - (a[j] + 2 * v + b[j]) / 4)), i); });
   }
   return C;
 }
