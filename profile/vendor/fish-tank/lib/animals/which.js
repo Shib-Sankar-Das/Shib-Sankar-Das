@@ -39,7 +39,7 @@ const CHOSEN = [
   ['Swift', 'flyingfish', 'has wings, like the swift in its logo'],
   ['Jupyter Notebook', 'jelly', 'an orange moon jellyfish: the logo shows the moons of Jupiter', {}, { name: 'Moon jellyfish' }],
   ['CSS', 'seahorse', 'curled like a curly bracket, and always well dressed'],
-  ['Objective-C|Objective-C++|Objective-J', 'octopus', 'OCtopus begins like Objective-C'],
+  ['Objective-C|Objective-C++|Objective-J', 'octopus', 'begins with O and C, the initials of Objective-C'],
   ['Shell', 'turtle', 'carries a shell'],
   ['PowerShell', 'nautilus', 'a shell with jet power; its stripes point like the prompt in the logo', {}, { color: '#4a7fb5' }],
   ['Dockerfile', 'whale', 'carries containers on its back, like the Docker logo', { cargo: true }, { color: '#2f8fd0' }],

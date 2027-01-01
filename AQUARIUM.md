@@ -27,7 +27,7 @@
 | no      |  11 | Swift            | Flying fish          | has wings, like the swift in its logo                                                |  1.3% | 246 KB |
 | no      |  12 | Jupyter Notebook | Moon jellyfish       | an orange moon jellyfish: the logo shows the moons of Jupiter                        |  1.2% | 220 KB |
 | no      |  13 | CSS              | Seahorse             | curled like a curly bracket, and always well dressed                                 |  0.8% | 144 KB |
-| no      |  14 | Objective-C      | Octopus              | OCtopus begins like Objective-C                                                      |  0.1% |  22 KB |
+| no      |  14 | Objective-C      | Octopus              | begins with O and C, the initials of Objective-C                                     |  0.1% |  22 KB |
 | no      |  15 | Shell            | Sea turtle           | carries a shell                                                                      |  0.1% |  17 KB |
 | no      |  16 | PowerShell       | Nautilus             | a shell with jet power; its stripes point like the prompt in the logo                | <0.1% |   3 KB |
 | no      |  17 | Dockerfile       | Whale                | carries containers on its back, like the Docker logo                                 | <0.1% |   2 KB |
