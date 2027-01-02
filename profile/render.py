@@ -626,7 +626,7 @@ def shade(hexc, k):
 def city(theme, d):
     t = THEMES[theme]
     days = d.get("days") or []
-    c = Card("city", theme, 480, "Contribution City",
+    c = Card("city", theme, 520, "Contribution City",
              f"An isometric city of my public GitHub contribution calendar: one tower per day, height by contributions. "
              f"{d['contributions']} contributions in the last 12 months, longest streak {d['longest_streak']} days, "
              f"best day {d['best_day'][1]} contributions. Radar of public totals: {d['commits']} commits, {d['prs']} pull "
@@ -637,14 +637,60 @@ def city(theme, d):
     dx = 12.9
     dy = dx * .5                                     # 2:1 "pixel" isometric (26.6°) keeps the card compact
     dxx, dyy, k = dx * .9, dy * .9, dx / 20 * 1.15
-    ox, oy = 32 + 6 * dx, 84
+    ox, oy = 32 + 6 * dx, 124                        # room for a busy day in the far corner, right below the header
     heat = [("#E4E9EE" if theme == "light" else t["heat"][0])] + t["heat"][1:]     # softer empty tiles on white
-    flat, bars, best = {"t": [], "l": [], "r": []}, [], None
-    for ds, n, lvl in days:
+
+    # above the city, as boxes (left, top, right, bottom): the header, the radar and the names of its five axes
+    cx, cy, R = 692, 182, 74
+    axes = [("Commits", d["commits"]), ("PRs", d["prs"]), ("Repos", d["public_repos"]),
+            ("Stars", d["stars"]), ("Followers", d["followers"])]
+    ang = [-90 + i * 72 for i in range(5)]
+    names, above = [], [(0, -200, W, 51), (cx - R, cy - R, cx + R, cy + R * .81)]
+    for (name, v), a in zip(axes, ang):
+        x, y = polar(cx, cy, R + 16, a)
+        anchor = "middle" if abs(math.cos(math.radians(a))) < .3 else ("start" if math.cos(math.radians(a)) > 0 else "end")
+        y += -4 if a == -90 else (10 if math.sin(math.radians(a)) > .5 else 3)
+        names.append(c.spans(x, y, [(name + " ", JB4, t["muted"]), (f"{v:,}", JB7, t["text"])], 10.5, anchor))
+        wide = JB4.width(name + " ", 10.5) + JB7.width(f"{v:,}", 10.5)
+        x -= wide * {"start": 0, "middle": .5, "end": 1}[anchor]
+        above.append((x, y - 9, x + wide, y + 3))
+
+    def near(a, b):
+        return a[0] < b[2] + 5 and b[0] < a[2] + 5 and a[1] < b[3] + 5 and b[1] < a[3] + 5
+
+    def tower(ds, n):                                # week, left corner of the tile, height
         day = dt.date.fromisoformat(ds)
         week, dow = (day - sun0).days // 7, (day.weekday() + 1) % 7
-        bx, by = ox + (week - dow) * dx, oy + (week + dow) * dy
-        h = (math.log10(n / 20 + 1) * 144 + 3) * k
+        return week, ox + (week - dow) * dx, oy + (week + dow) * dy, (math.log10(n / 20 + 1) * 144 * fit + 3) * k
+
+    def flag(boxes):                                 # the best day's label: the shortest pole and the side where it touches nothing
+        left, top, right, _ = boxes[best_day]
+        x, y, wide = (left + right) / 2, top + dyy, JB4.width(note, 10)
+        for pole in range(14, 130, 4):
+            if any(near((x - 3, y - pole - 4, x + 3, y), box) for box in above):
+                break
+            for side in (1, -1):
+                a, b = sorted((x - 3 * side, x + (7 + wide) * side))
+                spot = (a, y - pole - 6, b, y - pole + 5)
+                horizon = oy - dyy + max(0, a - ox - dxx) / 2     # the far edge of the city
+                if a > 16 and b < W - 16 and spot[3] < horizon - 2 and not any(
+                        near(spot, box) for box in above + [box for ds, box in boxes.items() if ds != best_day]):
+                    return x, y, pole, side
+        return None
+
+    # The calendar moves one week to the left every week, so each tower passes below the radar and the header one day.
+    # If one would touch them, or the label had no free place, the whole city gets as much lower as it takes.
+    best_day, note = d["best_day"][0], f"{d['best_day'][1]} on {dt.date.fromisoformat(d['best_day'][0]):%b %d}"
+    for fit in (1 - i / 25 for i in range(25)):
+        boxes = {ds: (bx, by - h - dyy, bx + 2 * dxx, by + dyy)
+                 for ds, n, lvl in days if lvl for _, bx, by, h in (tower(ds, n),)}
+        best = flag(boxes) if best_day in boxes else None
+        if (best or best_day not in boxes) and not any(near(box, a) for box in boxes.values() for a in above):
+            break
+
+    flat, bars = {"t": [], "l": [], "r": []}, []
+    for ds, n, lvl in days:
+        week, bx, by, h = tower(ds, n)
         top = f"M{bx:.1f} {by - h:.1f}l{dxx:.1f} {-dyy:.1f}l{dxx:.1f} {dyy:.1f}l{-dxx:.1f} {dyy:.1f}z"
         left = f"M{bx:.1f} {by - h:.1f}l{dxx:.1f} {dyy:.1f}v{h:.1f}l{-dxx:.1f} {-dyy:.1f}z"
         right = f"M{bx + dxx:.1f} {by + dyy - h:.1f}l{dxx:.1f} {-dyy:.1f}v{h:.1f}l{-dxx:.1f} {dyy:.1f}z"
@@ -652,8 +698,6 @@ def city(theme, d):
             flat["t"].append(top), flat["l"].append(left), flat["r"].append(right)
             continue
         bars.append((week, lvl, top, left, right))
-        if ds == d["best_day"][0]:
-            best = (bx + dxx, by - h)
     for lvl in range(5):
         c.css(f".t{lvl}{{fill:{heat[lvl]}}}.l{lvl}{{fill:{shade(heat[lvl], .5)}}}.r{lvl}{{fill:{shade(heat[lvl], 1)}}}")
     c.add(*(f'<path class="{f}0" d="{"".join(flat[f])}"/>' for f in "lrt"))
@@ -663,23 +707,19 @@ def city(theme, d):
         c.add(f'<g class="bar" style="animation-delay:{.3 + week * .03:.2f}s"><path class="l{lvl}" d="{left}"/>'
               f'<path class="r{lvl}" d="{right}"/><path class="t{lvl}" d="{top}"/></g>')
     if best:                                         # aircraft-warning light on the tallest tower
-        x, y = best
-        c.add(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{x:.1f}" y2="{y - 14:.1f}" stroke="{t["muted"]}" stroke-width="1.2"/>',
-              f'<circle class="beacon" cx="{x:.1f}" cy="{y - 15:.1f}" r="2.6" fill="{t["a3"]}"/>',
-              c.text(x + 7, y - 12, f"{d['best_day'][1]} on {dt.date.fromisoformat(d['best_day'][0]):%b %d}", JB4, 10, t["muted"]))
+        x, y, pole, side = best
+        c.add(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{x:.1f}" y2="{y - pole:.1f}" stroke="{t["muted"]}" stroke-width="1.2"/>',
+              f'<circle class="beacon" cx="{x:.1f}" cy="{y - pole - 1:.1f}" r="2.6" fill="{t["a3"]}"/>',
+              c.text(x + 7 * side, y - pole + 2, note, JB4, 10, t["muted"], None if side > 0 else "end"))
         c.motion("@keyframes beacon{0%,100%{opacity:1}50%{opacity:.15}}.beacon{animation:beacon 1.4s steps(1) infinite 1.8s}")
 
     # header
     title = "Contribution City"
     c.add(c.text(32, 46, title, SG7, 21, t["text"]),
-          c.text(32 + SG7.width(title, 21) + 14, 46, "one tower per day · last 12 months", JB4, 11, t["muted"]),
+          c.text(32 + SG7.width(title, 21) + 14, 46, f"one tower per day · 12 months to {d['updated']}", JB4, 11, t["muted"]),
           c.text(W - 32, 46, "radar: public totals, all time, log scale", JB4, 10, t["muted"], "end"))
 
     # radar (top-right): public all-time totals, log scale 1 → 10K like 3d-contrib
-    cx, cy, R = 692, 182, 74
-    axes = [("Commits", d["commits"]), ("PRs", d["prs"]), ("Repos", d["public_repos"]),
-            ("Stars", d["stars"]), ("Followers", d["followers"])]
-    ang = [-90 + i * 72 for i in range(5)]
     for ring in range(1, 6):
         pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in (polar(cx, cy, R * ring / 5, a) for a in ang))
         c.add(f'<polygon points="{pts}" fill="none" stroke="{t["border"]}" stroke-width="{1.2 if ring == 5 else .8}"/>')
@@ -695,23 +735,18 @@ def city(theme, d):
           + "".join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.8" fill="{t["a1"]}"/>' for x, y in pts) + "</g>")
     c.motion(f".radar{{transform-origin:{cx}px {cy}px;animation:pop2 .9s .6s cubic-bezier(.2,.7,.2,1) both}}"
              "@keyframes pop2{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:none}}")
-    for (name, v), a in zip(axes, ang):
-        x, y = polar(cx, cy, R + 16, a)
-        anchor = "middle" if abs(math.cos(math.radians(a))) < .3 else ("start" if math.cos(math.radians(a)) > 0 else "end")
-        dy_ = -4 if a == -90 else (10 if math.sin(math.radians(a)) > .5 else 3)
-        c.add(c.spans(x, y + dy_, [(name + " ", JB4, t["muted"]), (f"{v:,}", JB7, t["text"])], 10.5, anchor))
+    c.add(*names)
 
     # stat chips (bottom-left, under the Saturday edge of the city)
     chips = [(f"{d['contributions']:,}", "contributions", t["a1"]), (f"{d['longest_streak']} d", "longest streak", t["a2"]),
              (f"{d['streak']} d", "current streak", t["a4"]), (f"{d['best_day'][1]}", "best day", t["a3"])]
     for i, (num, label, col) in enumerate(chips):
-        x, y = 32 + (i % 2) * 124, 352 + (i // 2) * 60
+        x, y = 32 + (i % 2) * 124, c.h - 128 + (i // 2) * 60
         c.add(f'<g class="chip" style="animation-delay:{1.2 + i * .12:.2f}s">'
               f'<rect x="{x}" y="{y}" width="114" height="50" rx="10" fill="{t["surface"]}" stroke="{t["border"]}"/>'
               f'<rect x="{x + 12}" y="{y}" width="20" height="2.5" rx="1" fill="{col}"/>'
               + c.text(x + 12, y + 27, num, SG7, 19, col) + c.text(x + 12, y + 42, label, JB4, 10, t["muted"]) + "</g>")
     c.motion(POP + ".chip{animation:pop .6s cubic-bezier(.2,.7,.2,1) both}")
-    c.add(c.text(W - 32, c.h - 22, f"as of {d['updated']}", JB4, 10, t["muted"], "end"))
     return c
 
 
