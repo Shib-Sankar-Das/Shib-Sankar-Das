@@ -17,13 +17,14 @@ function moments(animal, fine) {
   return own[fine] = Object.fromEntries(Object.entries(animal.clips).map(([name, clip]) => [name, { ...clip, sheets: Array.from({ length: clip.frames + 1 }, (_, i) => draw(clip.at(i / clip.frames))) }]));
 }
 
-/** Painted area and reach of an animal (model units), measured over its movements. */
+/** Painted area and reach of an animal (model units), measured over its movements. `peak`: the top of its steam, if it has any. */
 function size(animal) {
   const all = moments(animal, true), go = all.go.sheets.map(s => measure(s, false)), every = Object.values(all).flatMap(c => c.sheets.map(s => measure(s, false)));
   const ext = k => every.map(m => m.box[k]), some = [0, .25, .5, .75].map(t => measure(all.go.sheets[Math.floor(t * all.go.frames)]).area);
   return {
     area: some.reduce((a, v) => a + v, 0) / some.length,
     left: Math.max(...go.map(m => -m.box[0])), right: Math.max(...go.map(m => m.box[2])), top: -Math.min(...ext(1)), bottom: Math.max(...ext(3)),
+    peak: -Math.min(...Object.values(all).flatMap(c => c.sheets.map(s => measure(s, false, true).box[1]))),
   };
 }
 

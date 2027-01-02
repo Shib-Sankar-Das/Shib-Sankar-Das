@@ -1100,7 +1100,6 @@ def aquarium(theme, d):
              + ("public and private" if private else "public") + " repositories, sized by its share of the code: "
              + (", ".join(f"{n} {percent(p)} ({animal[n][0]})" for n, _, p in shown) or "no animals at the moment")
              + ". Of Jupyter notebooks, only the code cells count.")
-    c.frame()
     fish = []
     for name, size, share in shown:
         short, details = name.removesuffix(" Notebook"), f"{percent(share)} · {human_bytes(size)}"
@@ -1115,6 +1114,8 @@ def aquarium(theme, d):
     c._use(JB7, "ESP32", 7.5)
     job = {"fish": fish, "theme": {**AQUA[theme], "font": "JB"}, "idPrefix": f"aq-{theme}"}
     out = fish_tank(job)
+    c.h += out["height"] - 400        # the tank is as high as it has to be: animals that walk have a strip of sand of their own
+    c.frame()
 
     title = "Language aquarium"
     c.add(c.text(32, 46, title, SG7, 21, t["text"]),

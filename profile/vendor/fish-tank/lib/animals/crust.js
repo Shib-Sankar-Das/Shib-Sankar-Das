@@ -49,6 +49,9 @@ const limb = (cam, joints, widths) => {
   return { points, corners: [0, n - 1, n, 2 * n - 1] };
 };
 
+/** An oval on the floor round a point `mid` ahead of the animal, `long` ahead and behind, `wide` to its sides: its shadow on the sand. */
+const footprint = (cam, A, mid, long, wide) => Array.from({ length: 16 }, (_, i) => { const a = E.TAU * i / 16; return cam.flat(place([0, 0, 0], A, [mid + long * Math.cos(a), 0, wide * Math.sin(a)])); });
+
 // ---------- crab ----------
 /**
  * A crab looks at the viewer and runs sideways, so it never has to turn. Its big claws are open towards each other: C and Ɔ.
@@ -60,6 +63,7 @@ function crab(color, { claw = color, round = false } = {}) {
   return function pose(g, { phase, go = 1, wave = 0 }) {
     const fine = g.fine, bounce = go * .012 * (Math.cos(E.TAU * 2 * phase) - 1) + .008 * Math.sin(E.TAU * wave), B = [go * .01 * Math.sin(E.TAU * phase), .36 + bounce, 0];
     const at = (x, y, z) => [B[0] + x, B[1] + y, B[2] + z];
+    g.shadow(footprint(cam, axes(0), 0, .78, .36));
     // four legs on each side, in two sets that take turns: while one set carries, the other one steps. (At phase 0 all feet are
     // down and the left ones mirror the right ones: here it can stop, or go back the other way, without a jolt)
     const legs = [];
@@ -127,6 +131,9 @@ function lobster(color, { claws = true, slim = 1 } = {}) {
     for (let i = 0; i < N; i++) P.push(along(P[i], [frame((i + .5) * D).f, -D]));
     const mid = P[8], sp = s => { const k = clamp(s / D, 0, N - 1e-6), i = Math.floor(k); return E.add(O, E.sub(P[i].map((v, j) => lerp(v, P[i + 1][j], k - i)), mid)); };
     const body = loft(s => ({ p: sp(s), ...frame(s), top: TOP(s) * slim, bottom: LOW(s) * slim, side: SIDE(s) * slim }), 20, 14);
+    // its shadow: as wide as the claws and the legs reach, narrow under the tail, and bent like it
+    const edge = sgn => [...[[.7, .12], [.5, .2], [.25, .26], [0, .25]].map(([l, w]) => place([0, 0, 0], A, [l, 0, sgn * w])), ...[[.68, .11], [.86, .08], [1, .11]].map(([s, w]) => { const p = along(sp(s), [frame(s).r, sgn * w]); return [p[0], 0, p[2]]; })];
+    g.shadow([...edge(1), ...edge(-1).reverse()].map(cam.flat));
 
     // legs: four on each side; a wave of steps runs from the hind ones to the front
     const legs = [1, -1].flatMap(sgn => [0, 1, 2, 3].map(i => {
@@ -189,6 +196,7 @@ function hermit(color, { house = 'shell', cup = house === 'cup' ? '#f4efe6' : E.
   return function pose(g, { phase, yaw, turning = false, idle = 0, spin = 0, heading }) {
     const y = yaw(0), A = axes(y), fine = g.fine, near = Math.cos(y) > 0 ? 1 : -1, name = sgn => (sgn > 0 ? 'r' : 'l');
     const pull = Math.sin(E.TAU * 2 * phase), O = [0, 0, 0], at = v => place(O, A, v), flat = v => cam.flat(at(v));
+    g.shadow(footprint(cam, A, .16, .66, .42));
     // ---- the cup, leaning back on the crab, rocking with every pull
     const lean = rad(13 + 2.4 * pull + 1.2 * Math.sin(E.TAU * idle)), axis = E.unit(along([0, 0, 0], [A.u, Math.cos(lean)], [A.f, -Math.sin(lean)])), ahead = E.unit(E.cross(axis, A.r)), foot = at([-.1, .17 + .008 * pull, 0]);
     const R = CUP, H = .6;

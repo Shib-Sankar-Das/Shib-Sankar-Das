@@ -4,23 +4,10 @@
 // Every object is buried in the front sand layer instead of casting a shadow.
 // Design: docs/superpowers/specs/2026-11-22-aquarium-decorations-design.md
 //
-// Geometry assumes the 800x400 scene the renderer always draws (as the previous decorations did).
-
-const W = 800;
-const H = 400;
+// profile mod: only the drawings are left here, and with them the board. Upstream's floor (three layers of sand, the things
+// on fixed places for a picture of 800x400) is replaced by scenery.js, which puts them where no animal walks in front of them.
 
 // ---------- colours ----------
-
-const DEFAULT_BG = '#0a192f';
-const DEFAULT_SAND = '#c4a574';
-
-// '#abc' / 'abc' / '#aabbcc' -> '#aabbcc'; anything else -> fallback (keeps user input from producing NaN colours)
-function normalizeHex(hex, fallback) {
-  const s = String(hex || '').trim().replace(/^#/, '');
-  if (/^[0-9a-f]{3}$/i.test(s)) return '#' + s.split('').map(c => c + c).join('').toLowerCase();
-  if (/^[0-9a-f]{6}$/i.test(s)) return '#' + s.toLowerCase();
-  return fallback;
-}
 
 const channels = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 const toHex = rgb => '#' + rgb.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
@@ -29,36 +16,6 @@ const toHex = rgb => '#' + rgb.map(v => Math.max(0, Math.min(255, Math.round(v))
 const shade = (hex, amount) => toHex(channels(hex).map(v => v + amount));
 // blend a towards b by t (0..1); used to sink background plants into the water colour
 const mix = (a, b, t) => { const ca = channels(a), cb = channels(b); return toHex(ca.map((v, i) => v * (1 - t) + cb[i] * t)); };
-
-// ---------- sand: three gentle wave layers; the front one covers the base of every object ----------
-
-const SAND_LAYERS = [
-  { base: H - 42, a1: 3.0, l1: 420, p1: 0.6, a2: 1.4, l2: 170, p2: 2.1, tone: -50 }, // back, darkest
-  { base: H - 33, a1: 2.6, l1: 380, p1: 2.4, a2: 1.2, l2: 150, p2: 0.4, tone: -17 },
-  { base: H - 24, a1: 2.4, l1: 460, p1: 4.0, a2: 1.0, l2: 190, p2: 1.3, tone: 10 },  // front, lightest
-];
-const surf = (L, x) => L.base + L.a1 * Math.sin(x / L.l1 * 2 * Math.PI + L.p1) + L.a2 * Math.sin(x / L.l2 * 2 * Math.PI + L.p2);
-// height of the front sand surface at x: objects are placed relative to it so they sit IN the sand
-const surfaceY = x => surf(SAND_LAYERS[2], x);
-const backSurfaceY = x => surf(SAND_LAYERS[0], x);
-const layerPath = L => {
-  let d = `M0 ${surf(L, 0).toFixed(1)}`;
-  for (let x = 10; x <= W; x += 10) d += `L${x} ${surf(L, x).toFixed(1)}`;
-  return d + `V${H + 6}H0Z`;                       // profile mod: past the glass, or what is buried would shine through its edge
-};
-
-// deterministic grains inside the front layer, packed into two paths (one per opacity)
-function grains(sand) {
-  let s = 7;
-  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const d = ['', ''];
-  for (let i = 0; i < 150; i++) {
-    const x = rnd() * W, top = surfaceY(x) + 4, y = top + rnd() * (H - 3 - top), r = +(0.5 + rnd() * 1.1).toFixed(1);
-    d[i % 2] += `M${(x - r).toFixed(1)} ${y.toFixed(1)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
-  }
-  const c = shade(sand, -40);
-  return `<path d="${d[0]}" fill="${c}" opacity=".45"/><path d="${d[1]}" fill="${c}" opacity=".7"/>`;
-}
 
 // ---------- plants: slow, eased sway from the base ----------
 
@@ -94,29 +51,6 @@ function stemPlant(c, sh, stems) {
     return `<g>${g}${sway(i + 2)}</g>`;
   }).join('');
 }
-const STEMS_CORNER = [[-7, 74, -4], [0, 96, 3], [8, 62, 6]];
-const STEMS_SMALL = [[-13, 50, -7], [-4, 88, -5], [5, 68, 4], [13, 46, 7]];
-
-// Rotala-like red stem plant (red set, replaces the grass)
-const RED = { leaf: '#d2533f', leafSh: '#a33a2e', stem: '#8e2f25' };
-function redPlant(c, sh, st) {
-  const stems = [[-9, 96, -9], [-2, 118, 2], [5, 104, 10], [11, 74, 13]];
-  return stems.map(([x, h, lean], i) => {
-    let g = `<path d="M${x} 2Q${(x + lean * .25).toFixed(1)} ${(-h * .5).toFixed(1)} ${x + lean} ${-h}" stroke="${st}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
-    for (let y = 12; y < h - 4; y += 8) {
-      const t = y / h, px = x + lean * t * t, r = 7 - t * 3;
-      g += `<ellipse cx="${(px - r * .8).toFixed(1)}" cy="${-y}" rx="${r.toFixed(1)}" ry="1.9" fill="${c}" transform="rotate(42 ${px.toFixed(1)} ${-y})"/>`;
-      g += `<ellipse cx="${(px + r * .8).toFixed(1)}" cy="${-y}" rx="${r.toFixed(1)}" ry="1.9" fill="${sh}" transform="rotate(-42 ${px.toFixed(1)} ${-y})"/>`;
-    }
-    const tx = x + lean, ty = -h;
-    g += `<ellipse cx="${tx - 2.2}" cy="${ty - 1}" rx="3.6" ry="1.7" fill="${c}" transform="rotate(62 ${tx} ${ty})"/><ellipse cx="${tx + 2.2}" cy="${ty - 1}" rx="3.6" ry="1.7" fill="${sh}" transform="rotate(-62 ${tx} ${ty})"/>`;
-    return `<g>${g}${sway(i + 1)}</g>`;
-  }).join('');
-}
-
-// long slender red ribbons straight from the sand (red set, replaces the background stem plants)
-const TAPE_BLADES = [[-18, 92, -22, 5], [-12, 124, -15, 5.6], [-6, 152, -6, 6], [0, 138, 7, 6], [6, 162, 15, 5.6], [12, 116, 21, 5.2], [17, 84, 26, 4.6]];
-const redTape = (c, sh) => TAPE_BLADES.map((b, i) => `<g><path d="${blade(...b)}" fill="${i % 2 ? sh : c}"/>${sway(i)}</g>`).join('');
 
 // staghorn coral: every branch drawn twice, shadow tone nudged right and base tone on top
 const CORAL = { base: '#e8806f', shade: '#bf5a4b' };
@@ -299,85 +233,7 @@ function statue(id) {
     `<rect x="-6" y="-13" width="13" height="2.4" rx="1.2" fill="${STONE.hole}"/><rect x="16" y="-41" width="5" height="22" rx="2" fill="${STONE.shade}"/></g>`;
 }
 
-// ---------- the scene ----------
-
-/**
- * Sand + decorations, drawn between the water background and the bubbles/fish.
- * Mutually exclusive pairs keep the renderer's old precedence: castle > ship, chest > anubias,
- * shell > statue, plants > plantsAlt.
- * @returns {string} SVG markup
- */
-function renderDecorations(options = {}) {
-  const {
-    bgColor, sandColor,
-    showRocks = true, showPlants = true, showPlantsAlt = false,
-    showCastle = true, showShip = false, showChest = true, showAnubias = false,
-    showShell = true, showStatue = false,
-    showPcb = false, pcbLed, pcbFont,      // profile mod
-  } = options;
-  const bg = normalizeHex(bgColor, DEFAULT_BG);
-  const sand = normalizeHex(sandColor, DEFAULT_SAND);
-  let n = 0;
-  const id = () => `dc-${n++}`;
-
-  const castleOn = showCastle, shipOn = !showCastle && showShip;
-  const chestOn = showChest, anubiasOn = !showChest && showAnubias;
-  const shellOn = showShell, statueOn = !showShell && showStatue;
-  const green = showPlants, red = !showPlants && showPlantsAlt, plants = green || red;
-
-  // background plants stand behind the back sand layer, coloured partly with the water.
-  // Red is complementary to cyan water, so it is hazed less or it turns grey.
-  const haze = red ? .28 : .45;
-  const back = (c) => mix(c, bg, haze);
-  const smallBackX = anubiasOn ? 366 : 402; // moves left so it does not blend with the anubias leaves
-  let backPlants = '';
-  if (green) {
-    backPlants += place(252, backSurfaceY(252) + 4, .62, grass(back('#3f8a5a'), back('#2f7049')));
-    backPlants += place(762, backSurfaceY(762) + 4, 1.85, stemPlant(back('#5fa15a'), back('#417e43'), STEMS_CORNER));
-    backPlants += place(smallBackX, backSurfaceY(smallBackX) + 4, 1.45, stemPlant(back('#5fa15a'), back('#417e43'), STEMS_SMALL));
-  } else if (red) {
-    backPlants += place(252, backSurfaceY(252) + 4, .62, redPlant(back(RED.leaf), back(RED.leafSh), back(RED.stem)));
-    backPlants += place(762, backSurfaceY(762) + 4, 1.15, redTape(back('#c95a44'), back('#9c3e30')));
-    backPlants += place(smallBackX, backSurfaceY(smallBackX) + 4, .85, redTape(back('#c95a44'), back('#9c3e30')));
-  }
-
-  let objects = '';
-  if (castleOn) objects += place(180, surfaceY(180) + 4, 1, castle());
-  if (showPcb && !castleOn) objects += place(186, surfaceY(186) + 16, 1.1, pcb(id, pcbLed, pcbFont));   // profile mod
-  if (shipOn) objects += place(168, surfaceY(164) - 3, 1.3, ship(id));
-  if (chestOn) objects += place(441, surfaceY(441) + 3, 1, chest(id));
-  if (anubiasOn) objects += place(441, surfaceY(441) - 1, 1.4, anubias(id));
-  if (showRocks) {
-    objects += place(48, surfaceY(48) - 2, 1.3, rock1(id));
-    objects += place(342, surfaceY(342) - 2, 1.3, rock2(id));
-    objects += place(665, surfaceY(665) - 2, 1.3, rock3(id));
-  }
-  if (plants) objects += place(504, surfaceY(504) - 2, .7, coral(8)) + place(533, surfaceY(533) - 2, 1.35, coral());
-  if (shellOn) objects += place(600, surfaceY(600) - 2, 1, clam(id));
-  if (statueOn) objects += place(600, surfaceY(600) + 2, 1.25, statue(id));
-  if (green) {
-    objects += place(284, surfaceY(284) + 3, 1.05, sword('#6aa84f', '#4d8a3c'));
-    objects += place(80, surfaceY(80) + 3, 1.1, grass('#3f8a5a', '#2f7049'));
-    objects += place(720, surfaceY(720) + 3, 1.15, grass('#3f8a5a', '#2f7049'));
-  } else if (red) {
-    objects += place(284, surfaceY(284) + 3, 1.05, sword('#c8483c', '#9a3329'));
-    objects += place(80, surfaceY(80) + 3, 1.05, redPlant(RED.leaf, RED.leafSh, RED.stem));
-    objects += place(720, surfaceY(720) + 3, 1.1, redPlant(RED.leaf, RED.leafSh, RED.stem));
-  }
-
-  const [l0, l1, l2] = SAND_LAYERS;
-  return backPlants +
-    `<path d="${layerPath(l0)}" fill="${shade(sand, l0.tone)}"/>` +
-    `<path d="${layerPath(l1)}" fill="${shade(sand, l1.tone)}"/>` +
-    objects +
-    `<path d="${layerPath(l2)}" fill="${shade(sand, l2.tone)}"/>` +
-    (chestOn ? place(474, surfaceY(474), 1, coins()) : '') +
-    grains(sand);
-}
-
 module.exports = {
-  renderDecorations, surfaceY, normalizeHex, shade, mix, SAND_LAYERS,
-  // profile mod: the drawings themselves, for the larger tanks (scenery.js)
-  place, sway, stone, fanPath, STONE, RED, SHELL, STEMS_CORNER, STEMS_SMALL,
-  grass, sword, stemPlant, redPlant, redTape, coral, rock1, rock2, rock3, castle, pcb, ship, chest, coins, anubias, clam, statue,
+  shade, mix, place, sway, stone, fanPath, STONE,
+  grass, sword, stemPlant, coral, rock1, rock2, rock3, castle, pcb, ship, chest, coins, anubias, clam, statue,
 };

@@ -3,6 +3,7 @@
 
 const E = require('./engine');
 const { lerp, rad } = E;
+const oval = (x, y, rx, ry) => Array.from({ length: 12 }, (_, i) => [x + rx * Math.cos(E.TAU * i / 12), y + ry * Math.sin(E.TAU * i / 12)]);
 
 /** A starfish creeps on hundreds of small feet: one arm feels ahead with its tip raised, the others follow, each in its turn. */
 function starfish(color, { arms = 5 } = {}) {
@@ -17,6 +18,7 @@ function starfish(color, { arms = 5 } = {}) {
     const beside = (p, k) => [p.x - p.d[1] * p.w * k, p.y + p.d[0] * p.w * k];
     const pit = i => { const a = beside(rays[i][2], 1), b = beside(rays[(i + 1) % arms][2], -1); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };     // where two arms meet
     const rim = rays.flatMap((P, i) => { const t = P[N - 1], tip = k => [t.x + t.d[0] * t.w * .8 - t.d[1] * t.w * k, t.y + t.d[1] * t.w * .8 + t.d[0] * t.w * k]; return [...P.slice(3).map(p => beside(p, -1)), tip(-.55), tip(.55), ...P.slice(3).map(p => beside(p, 1)).reverse(), pit(i)]; });
+    g.shadow(rim.map(([x, y]) => [x * 1.05 + .025, y * 1.05 + thick + .035]));
     g.shape('shadow', rim.map(([x, y]) => [x, y + thick]), { fill: deep, stroke: line, width: .012 });           // its thickness
     g.shape('star', rim, { fill: g.shade('star', [0, -.34, 0, .3], [[0, E.light(color, .3)], [.5, color], [1, E.dark(color, .1)]]), stroke: line, width: .01 });
     g.lines('ridges', rays.map(P => P.map(p => [p.x, p.y - .012])), { stroke: pale, width: .018, opacity: .75 });
@@ -29,6 +31,7 @@ function urchin(color) {
   const line = E.dark(color, .55), deep = E.dark(color, .35);
   return function pose(g, { phase }) {
     const spines = Array.from({ length: 19 }, (_, i) => { const a = rad(-196 + 212 / 18 * i), w = .1 * Math.sin(E.TAU * (phase + i * .29)), l = i % 2 ? .5 : .42; return [[Math.cos(a) * .16, -.2 + Math.sin(a) * .15], [Math.cos(a + w) * l, Math.min(.0, -.2 + Math.sin(a + w) * l * .92)]]; });
+    g.shadow(oval(0, .01, .36, .1));
     g.lines('spinesback', spines.filter((_, i) => i % 2 === 0), { stroke: deep, width: .03 });
     g.ovals('body', [[0, -.19, .25, .2]], { fill: g.shade('body', [0, -.4, 0, 0], [[0, E.light(color, .25)], [.6, color], [1, deep]]), stroke: line, width: .012 });
     g.lines('spinesfront', [...spines.filter((_, i) => i % 2), ...[[-.1, -.2], [.02, -.28], [.11, -.17], [0, -.12], [-.06, -.33], [.1, -.3]].map(([x, y], i) => [[x, y], [x * 2.1 + .03 * Math.sin(E.TAU * (phase + i * .21)), (y + .2) * 2 - .26]])], { stroke: E.light(color, .2), width: .024 });
@@ -56,7 +59,8 @@ function scallop(color, { pearl = false } = {}) {
     };
     const rim = (front, k = 1) => Array.from({ length: 2 * N + 1 }, (_, i) => at(Math.PI * (.03 + .94 * i / (2 * N)), k * (i % 2 ? 1 : .955), front));
     const shell = front => { const [x, y] = at(Math.PI / 2, 0, front), b = [[-.2, -.1], [-.17, .0], [0, .02], [.17, .0], [.2, -.1]].map(([u, v]) => [x + u, y + v + .035]); return { points: [...rim(front), ...b], corners: [0, 2 * N, 2 * N + 1, 2 * N + 2, 2 * N + 4, 2 * N + 5].filter(v => v < 2 * N + 6) }; };
-    const A = shell(false), B = shell(true);
+    const A = shell(false), B = shell(true), small = 1 - .7 * high;           // (the higher it is, the smaller its shadow)
+    g.shadow(oval(dx, .01, .36 * small, .11 * small));
     g.shape('back', A.points, { corners: A.corners, fill: E.dark(color, .25), stroke: line, width: .012, join: 'round' });
     // the soft body between the halves, its feelers and its eyes
     const open = wide > 16, edge = (front, k) => Array.from({ length: 9 }, (_, i) => at(Math.PI * (.09 + .82 * i / 8), k, front));

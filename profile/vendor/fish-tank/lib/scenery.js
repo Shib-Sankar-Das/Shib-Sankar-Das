@@ -1,30 +1,34 @@
-// profile mod (new file): the floor of the larger tanks.
+// profile mod (new file): the floor of the aquarium.
 //
-// With more languages the fish move into a bigger aquarium (TANKS in renderer.js): the scene gets wider and
-// higher and is drawn smaller, to fit the same place on the page. So everything standing in it shrinks, and
-// this file fills the longer floor with more things, in up to four rows, which also gives the tank depth:
-//   far     silhouettes sunk into the colour of the water, behind the last dune (with a faint reef beyond them)
-//   middle  a little hazy, between the dunes
-//   main    the row the small tank has
-//   front   small things lying on the sand
-// The things of decorations.js are used again; the ones added here follow the same style: two opaque tones per
-// surface, light from the upper left, no outlines, bases buried in the sand.
+// The more languages, the bigger the tank (TANKS in renderer.js): the scene gets wider and higher and is drawn smaller, to
+// fit the same place on the page. So everything in it shrinks, and the longer floor has room for more things.
+//
+// From the back to the front:
+//   - a faint reef, far off
+//   - the things, on dunes one behind the other: `far` ones sunk into the colour of the water, `mid` ones a little hazy, the
+//     others in full colour. All of them stand side by side, in small groups, so none is in front of another one
+//   - the sand on which the animals walk. Nothing stands there, so there is nothing but sand behind them. A few pebbles and
+//     shells lie where none of them ever comes by
+// The fish swim above the things: skyline() tells how high these reach.
+//
+// The things of decorations.js are used again; the ones added here follow the same style: two opaque tones per surface,
+// light from the upper left, no outlines, bases buried in the sand.
 'use strict';
 
 const D = require('./decorations');
 const { stone, sway, shade, mix, STONE } = D;
 
 const f1 = v => { const r = Math.round(v * 10) / 10; return r === 0 ? 0 : r; };
-const rad = deg => deg * Math.PI / 180;
+const rad = deg => deg * Math.PI / 180, lerp = (a, b, t) => a + (b - a) * t;
 
 // ---------- new things ----------
 
 /** natural stone arch */
 const arch = id => stone(id, 'M-66 8C-74-32-60-74-18-83C26-92 63-64 65-20L70 8H35C36-20 29-45 3-49C-23-52-35-26-32 8Z', 'M20-95C46-72 50-30 43 10H74V-95Z');
 
-/** kelp: three tall stems, leaves left and right in turn, all leaves of a stem in two paths */
+/** kelp: young stems, leaves left and right in turn, all leaves of a stem in two paths */
 function kelp(c, sh) {
-  return [[-15, 176, -14], [1, 236, 8], [15, 148, 16]].map(([x, h, lean], i) => {
+  return [[-24, 58, -9], [-9, 82, -7], [6, 75, 7], [20, 54, 10]].map(([x, h, lean], i) => {
     const d = ['', ''];
     for (let y = 20, k = i; y < h + 6; y += 19, k++) {
       const t = Math.min(1, y / h), px = x + lean * t * t, py = -h * t, s = k % 2 ? 1 : -1, len = 35 - 12 * t, a = rad(-32 - 16 * t);
@@ -34,15 +38,6 @@ function kelp(c, sh) {
     return `<g><path d="M${x} 4Q${f1(x + lean * .1)} ${f1(-h * .5)} ${x + lean} ${-h}" stroke="${sh}" stroke-width="2" fill="none" stroke-linecap="round"/>` +
       `<path d="${d[0]}" fill="${c}"/><path d="${d[1]}" fill="${sh}"/>${sway(i)}</g>`;
   }).join('');
-}
-
-const STAR = { base: '#ee9a52', shade: '#c2703a', dot: '#ffd9a8' };
-function starfish() {
-  const P = (i, r) => { const a = rad(-78 + i * 36); return [f1(Math.cos(a) * r), f1(Math.sin(a) * r * .52)]; };
-  const poly = (from, n) => Array.from({ length: n }, (_, i) => P(from + i, (from + i) % 2 ? 4.6 : 13).join(' ')).join('L');
-  const dots = [0, 2, 4, 6, 8].map(i => { const [x, y] = P(i, 7.4); return `<circle cx="${x}" cy="${y}" r="1" fill="${STAR.dot}"/>`; }).join('');
-  return `<path d="M${poly(0, 10)}Z" fill="${STAR.base}" stroke="${STAR.base}" stroke-width="4" stroke-linejoin="round"/>` +
-    `<path d="M0 0L${poly(1, 3)}Z" fill="${STAR.shade}" stroke="${STAR.shade}" stroke-width="4" stroke-linejoin="round"/>${dots}`;
 }
 
 const CLAY = { base: '#c67f52', shade: '#9c5c38', band: '#e2b48a', hole: '#3b2217' };
@@ -63,12 +58,6 @@ function anemone() {
       `<circle cx="${f1(x)}" cy="${f1(y)}" r="2.7" fill="${ANEMONE.tip}"/>${sway(i % 4)}</g>`;
   }).join('');
   return `${arms}<path d="M-14 8C-17-2-14-11-16-17Q0-23 16-17C14-11 17-2 14 8Z" fill="${ANEMONE.base}"/><path d="M5 8C8-2 6-11 7-19.6Q12-19 16-17C14-11 17-2 14 8Z" fill="${ANEMONE.shade}"/>`;
-}
-
-function urchin() {
-  let d = '';
-  for (let i = 0; i < 15; i++) { const a = rad(-188 + i * 14), r = i % 2 ? 19 : 16; d += `M0-6L${f1(Math.cos(a) * r)} ${f1(-6 + Math.sin(a) * r)}`; }
-  return `<path d="${d}" stroke="#7a66ad" stroke-width="1.5" stroke-linecap="round"/><circle cy="-6" r="9" fill="#5a4a8a"/><path d="M3-14.5A9 9 0 0 1 3 2.5C6-2 6-10 3-14.5Z" fill="#45386d"/>`;
 }
 
 /** sea fan: a flat, branching coral */
@@ -120,107 +109,90 @@ function robot(id) {
     `<path d="M-19-63C-23-68-16-72-14-67C-11-73-5-70-7-65Z" fill="${ROBOT.weed}"/></g>`;
 }
 
-const pebbles = () => [[-13, 1, 5.4, 3.4, STONE.base], [-3.5, 2, 4.4, 2.7, STONE.shade], [5, 0, 6.4, 4, STONE.light], [14, 2, 3.6, 2.2, STONE.base]]
-  .map(([x, y, rx, ry, c]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}"/>`).join('');
+const heap = list => () => list.map(([x, y, rx, ry, c]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${STONE[c]}"/>`).join('');
+const pebbles = heap([[-13, 1, 5.4, 3.4, 'base'], [-3.5, 2, 4.4, 2.7, 'shade'], [5, 0, 6.4, 4, 'light'], [14, 2, 3.6, 2.2, 'base']]);
+const gravel = heap([[-9, .5, 4, 2.6, 'shade'], [-1, 1.5, 6.8, 4.2, 'base'], [9.5, 3, 3.4, 2.1, 'light']]), stones = heap([[-4, 1, 5.2, 3.2, 'light'], [5, 2, 4.2, 2.6, 'shade']]);
 const FLAT_SHELL = D.fanPath(0, 3, 9.5, 11.6, -168, -12, 5, 3.4);
 const scallop = id => {
   const k = id();
   return `<clipPath id="${k}"><path d="${FLAT_SHELL}"/></clipPath><path d="${FLAT_SHELL}" fill="#f0b7a4"/><path d="M3-10C7-4 6 0 4 5H14V-10Z" fill="#d08f7c" clip-path="url(#${k})"/>`;
 };
 
-// ---------- the catalogue: [room to the left, room to the right, depth in the sand, scale, drawing] ----------
+// ---------- the catalogue ----------
 
+// How far each reaches to the left, to the right and up (also while it sways), how deep it stands in the sand, its scale, its drawing
 const leaf = ['#6aa84f', '#4d8a3c'], weed = ['#3f8a5a', '#2f7049'], stem = ['#5fa15a', '#417e43'], olive = ['#7d9a43', '#5b7532'];
+const STEMS = [[-30, 48, -7], [-19, 72, -6], [-7, 86, -3], [5, 79, 4], [17, 66, 6], [28, 44, 7]];
 const THINGS = {
-  rock1: [48, 31, -2, 1.3, D.rock1], rock2: [43, 47, -2, 1.3, D.rock2], rock3: [45, 44, -2, 1.3, D.rock3], arch: [70, 70, 0, 1, arch],
-  pcb: [58, 62, 16, 1.1, (id, o) => D.pcb(id, o.pcbLed, o.pcbFont)], robot: [30, 48, 4, 1, robot], castle: [50, 50, 4, 1, () => D.castle()],
-  ship: [118, 82, -3, 1.3, D.ship], statue: [26, 28, 2, 1.25, D.statue], chest: [27, 46, 3, 1, id => D.chest(id) + D.place(33, -3, 1, D.coins())],
-  helmet: [25, 25, 0, 1, helmet], amphora: [44, 34, 2, 1, amphora], clam: [32, 32, -2, 1, D.clam],
-  coral: [37, 38, -2, 1.35, () => D.coral()], twig: [20, 20, -2, .7, () => D.coral(8)], fan: [34, 34, 0, 1, () => seaFan('#a97bd0', '#8157a8')],
-  redFan: [34, 34, 0, 1, () => seaFan('#e07a72', '#b4544f')], tubes: [25, 26, 0, 1, tubes], brain: [30, 30, 0, 1, brain], anemone: [34, 34, 0, 1, anemone],
-  grass: [38, 27, 3, 1.1, () => D.grass(...weed)], sword: [38, 38, 3, 1.05, () => D.sword(...leaf)], stems: [33, 36, 4, 1.85, () => D.stemPlant(...stem, D.STEMS_CORNER)],
-  bush: [32, 36, 4, 1.45, () => D.stemPlant(...stem, D.STEMS_SMALL)], kelp: [48, 50, 4, 1, () => kelp(...olive)], anubias: [52, 49, -1, 1.4, D.anubias],
-  red: [27, 33, 3, 1.05, () => D.redPlant(D.RED.leaf, D.RED.leafSh, D.RED.stem)], ribbons: [40, 43, 4, .85, () => D.redTape('#c95a44', '#9c3e30')],
-  starfish: [16, 16, 2, 1, starfish], urchin: [20, 20, 0, 1, urchin], pebbles: [20, 20, 2, 1, pebbles], scallop: [13, 13, 2, 1, scallop], coins: [6, 12, 1, 1, () => D.coins()],
+  rock1: [47, 31, 33, -2, 1.3, D.rock1], rock2: [43, 46, 24, -2, 1.3, D.rock2], rock3: [45, 43, 23, -2, 1.3, D.rock3], arch: [69, 70, 85, 6, 1, arch],
+  pcb: [63, 53, 72, 16, 1.1, (id, o) => D.pcb(id, o.pcbLed, o.pcbFont)], robot: [33, 36, 80, 4, 1, robot], castle: [48, 48, 100, 8, 1, () => D.castle()],
+  ship: [123, 74, 106, 14, 1.3, D.ship], statue: [24, 30, 73, 4, 1.25, D.statue], chest: [26, 26, 42, 3, 1, D.chest],
+  helmet: [24, 23, 43, 0, 1, helmet], amphora: [43, 28, 53, 2, 1, amphora], clam: [30, 29, 52, -2, 1, D.clam],
+  coral: [37, 38, 63, -2, 1.35, () => D.coral()], twig: [20, 20, 33, -2, .7, () => D.coral(8)], fan: [32, 35, 65, 0, 1, () => seaFan('#a97bd0', '#8157a8')],
+  redFan: [32, 35, 65, 0, 1, () => seaFan('#e07a72', '#b4544f')], tubes: [24, 24, 59, 0, 1, tubes], brain: [27, 27, 26, 0, 1, brain], anemone: [37, 37, 45, 0, 1, anemone],
+  grass: [25, 17, 83, 3, .75, () => D.grass(...weed)], sword: [35, 31, 60, 3, 1.05, () => D.sword(...leaf)],
+  stems: [43, 41, 87, 4, 1, () => D.stemPlant(...stem, STEMS)], kelp: [51, 47, 95, 4, 1, () => kelp(...olive)], anubias: [55, 48, 86, -1, 1.4, D.anubias],
+  pebbles: [19, 18, 4, 2, 1, pebbles], gravel: [14, 14, 3, 2, 1, gravel], stones: [10, 10, 3, 2, 1, stones], scallop: [10, 9, 8, 2, 1, scallop], coins: [5, 10, 1, 1, 1, () => D.coins()],
 };
 
-// what stands in each larger tank, from left to right (its size and the number of languages: TANKS in renderer.js)
+// What stands in each tank, from left to right (width of the tank: TANKS in renderer.js); `|`: a wider gap between two groups
 const SCENES = {
-  960: {
-    far: 'kelp arch bush tubes rock2 stems',
-    main: 'rock1 grass pcb sword rock2 anemone chest twig coral clam rock3 grass',
-    front: 'pebbles starfish scallop pebbles',
-  },
-  1120: {
-    far: 'stems rock2 kelp castle bush arch kelp',
-    middle: 'fan brain bush tubes',
-    main: 'rock1 grass pcb sword anemone rock2 amphora chest twig coral clam helmet rock3 grass',
-    front: 'pebbles starfish urchin scallop pebbles',
-  },
-  1280: {
-    far: 'kelp rock3 stems castle bush arch stems ship kelp',
-    middle: 'grass fan brain bush redFan tubes sword',
-    main: 'rock1 grass pcb sword helmet rock2 anemone amphora chest twig coral clam robot tubes rock3 grass',
-    front: 'pebbles starfish scallop urchin pebbles starfish coins',
-  },
-  1520: {
-    far: 'kelp rock3 stems castle bush arch kelp rock2 ship stems kelp',
-    middle: 'fan grass brain bush statue redFan tubes sword rock1 fan',
-    main: 'rock1 grass pcb sword helmet rock2 red anemone amphora chest twig coral clam robot tubes anubias rock3 brain grass',
-    front: 'pebbles starfish scallop urchin pebbles coins starfish scallop pebbles',
-  },
-  1760: {
-    far: 'kelp rock3 stems castle bush arch kelp rock2 ribbons stems ship bush arch kelp',
-    middle: 'fan grass brain bush statue redFan tubes sword rock1 fan ribbons brain grass',
-    main: 'rock1 grass pcb sword helmet rock2 red anemone amphora chest twig coral clam robot tubes anubias rock3 fan statue sword twig brain grass',
-    front: 'pebbles starfish scallop urchin pebbles coins starfish scallop urchin pebbles starfish',
-  },
+  800: 'far:kelp rock1 mid:fan | pcb sword | chest coral | mid:brain clam | helmet far:stems',
+  960: 'far:kelp rock1 mid:fan | pcb sword | far:arch | chest coral | mid:brain clam | helmet mid:tubes far:stems',
+  1120: 'far:kelp rock1 mid:fan | pcb sword | far:castle amphora mid:brain | anemone chest | coral clam | helmet mid:tubes grass far:stems',
+  1280: 'far:kelp rock1 mid:fan | pcb sword | far:castle amphora mid:brain | anemone chest | far:arch robot | coral clam | helmet mid:tubes grass far:stems',
+  1520: 'far:kelp rock1 mid:fan | pcb sword | far:castle amphora mid:brain | mid:statue anemone chest | far:ship robot | coral mid:redFan | far:arch clam | helmet mid:tubes grass far:stems',
+  1760: 'far:kelp rock1 mid:fan | pcb sword mid:statue | far:castle amphora mid:brain | anubias chest | far:ship anemone | robot coral mid:redFan | far:arch clam twig | helmet mid:tubes rock2 | grass far:stems',
 };
+const ROWS = { far: [.66, .56, 1], mid: [.8, .26, 2], main: [.92, 0, 3] };    // [scale, haze, dune whose crest hides the foot of the things]
+const LITTER = ['pebbles', 'scallop', 'gravel', 'stones'];                // on the sand in front, and coins that fell out of the chest
 const VENTS = { pcb: [16, -72], helmet: [8, -34], clam: [0, -30], robot: [6, -62], amphora: [-38, -36], chest: [14, -36], ship: [30, -40] };   // [dx, dy]
-
-const ROWS = {                                                 // [scale, haze, dune the row stands behind]
-  far: [.72, .56, 1], middle: [.84, .26, 2], main: [1, 0, 3], front: [1, 0, 4],
-};
 
 // ---------- the floor ----------
 
-/** Four dunes, the last one in front; y(i, x) is the surface of dune i. The floor is deeper in a bigger tank. */
-function floorOf(width, height) {
+function randomFrom(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+
+/** The crests of four dunes, y(i, x), measured from the sand in front, which begins with the last one. In a bigger tank they lie further apart. */
+function dunes(width) {
   const deep = 1 + (width - 800) / 2400;
-  const waves = [[58, 3.4, 520, 1.1, 1.6, 210, .3], [45, 3, 420, .6, 1.4, 170, 2.1], [34, 2.6, 380, 2.4, 1.2, 150, .4], [23, 2.4, 460, 4, 1, 190, 1.3]];
-  const y = (i, x) => { const [up, a1, l1, p1, a2, l2, p2] = waves[i]; return height - up * deep + a1 * Math.sin(x / l1 * 2 * Math.PI + p1) + a2 * Math.sin(x / l2 * 2 * Math.PI + p2); };
-  const path = i => {
-    let d = `M0 ${f1(y(i, 0))}`;
-    for (let x = 16; x < width + 16; x += 16) d += `L${x} ${f1(y(i, x))}`;
-    return d + `V${height + 6}H0Z`;                // past the glass, or what is buried would shine through its edge
-  };
-  return { y, path };
+  const waves = [[35, 3.4, 520, 1.1, 1.6, 210, .3], [22, 3, 420, .6, 1.4, 170, 2.1], [11, 2.6, 380, 2.4, 1.2, 150, .4], [0, 2.4, 460, 4, 1, 190, 1.3]];
+  return (i, x) => { const [up, a1, l1, p1, a2, l2, p2] = waves[i]; return a1 * Math.sin(x / l1 * 2 * Math.PI + p1) + a2 * Math.sin(x / l2 * 2 * Math.PI + p2) - up * deep; };
 }
 
+/** Where everything stands: a group close together, the rest of the width shared out between the groups, a little of it at the glass. */
+function layout(width) {
+  const rnd = randomFrom(width), crest = dunes(width), CLOSE = 5;
+  const groups = SCENES[width].split(' | ').map(g => g.split(' ').map(word => { const [name, row = 'main'] = word.split(':').reverse(); return { name, row, scale: ROWS[row][0] }; }));
+  const room = g => g.reduce((n, t) => n + (THINGS[t.name][0] + THINGS[t.name][1]) * t.scale + CLOSE, -CLOSE), gaps = [.35, ...groups.slice(1).map(() => .7 + .6 * rnd()), .35];
+  const unit = (width - groups.reduce((n, g) => n + room(g), 0)) / gaps.reduce((a, b) => a + b, 0);
+  let x = 0;
+  return groups.flatMap((g, i) => {
+    x += gaps[i] * unit;
+    return g.map((t, k) => {
+      const [left, right, high, depth] = THINGS[t.name].map(v => v * t.scale), at = f1(x + (k ? CLOSE : 0) + left), y = crest(ROWS[t.row][2], at) + depth;
+      x = at + right;
+      return { ...t, x: at, y, box: [at - left, y - high, at + right] };
+    });
+  });
+}
+
+/** How high the things reach above the sand in front. */
+const skyline = width => Math.max(...layout(width).map(t => -t.box[1]));
+
 /** Two ridges of a far-off reef, higher at the sides, barely darker or lighter than the water. */
-function reef(width, height, water) {
+function reef(width, height, bed, water) {
   const ridge = (tall, seed, tone) => {
     const y = x => {
       const side = Math.abs(2 * x / width - 1), bumps = .5 + .5 * Math.sin(x / 83 + seed) * Math.sin(x / 41 + seed * 2.3), long = .5 + .5 * Math.sin(x / 190 + seed * 1.7);
-      return height - 63 - tall * (.3 + .55 * side ** 1.8 + .28 * long + .2 * bumps);
+      return bed - 37 - tall * (.3 + .55 * side ** 1.8 + .28 * long + .2 * bumps);
     };
     const third = 40 / 3, slope = x => (y(x + 1) - y(x - 1)) / 2;
     let d = `M0 ${f1(y(0))}`;
     for (let x = 0; x < width; x += 40) d += `C${[x + third, y(x) + slope(x) * third, x + 2 * third, y(x + 40) - slope(x + 40) * third, x + 40, y(x + 40)].map(f1).join(' ')}`;
-    return `<path d="${d}V${height + 6}H0Z" fill="${mix(water, '#6f959c', tone)}"/>`;
+    return `<path d="${d}V${f1(height + 6)}H0Z" fill="${mix(water, '#6f959c', tone)}"/>`;
   };
-  const tall = height * .3;
+  const tall = width * .15;
   return ridge(tall, 1.4, .13) + ridge(tall * .62, 4.1, .24);
-}
-
-function randomFrom(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
-
-/** Spreads things over the width: what is left of it is shared out as uneven gaps, the outer ones small. */
-function spread(names, scale, width, rnd) {
-  const room = names.map(n => (THINGS[n][0] + THINGS[n][1]) * scale), gaps = Array.from({ length: names.length + 1 }, (_, i) => (i % names.length ? .45 + rnd() : .25 + .3 * rnd()));
-  const unit = (width - room.reduce((a, b) => a + b, 0)) / gaps.reduce((a, b) => a + b, 0);
-  let x = 0;
-  return names.map((n, i) => { x += gaps[i] * unit; const at = x + THINGS[n][0] * scale; x += room[i]; return at; });
 }
 
 /** everything in a drawing blended towards the water (haze), and its swaying shifted in time */
@@ -228,37 +200,49 @@ const sink = (markup, water, t) => (t ? markup.replace(/#[0-9a-f]{6}\b/gi, c => 
 const later = (markup, s) => markup.replace(/begin="-([\d.]+)s"/g, (_, v) => `begin="-${f1(+v + s)}s"`);
 
 /**
- * Sand and scenery of a tank wider than the standard 800.
- * @param {{width:number, height:number, bgColor:string, sandColor:string, pcbLed:string, pcbFont:string}} o
+ * The floor with everything on it.
+ * @param {{width:number, height:number, bed:number, walked:number[][], bgColor:string, sandColor:string, pcbLed:string, pcbFont:string}} o
+ *   bed: where the sand in front begins; walked: the boxes [left, top, right, bottom] in which animals walk there
  * @returns {{svg: string, vents: number[][]}} markup, and the places [x, y] where bubbles rise
  */
 function renderScenery(o) {
-  const { width, height, bgColor: water, sandColor: sand } = o, scene = SCENES[width], floor = floorOf(width, height), rnd = randomFrom(width);
-  const vents = [];
+  const { width, height, bed, walked, bgColor: water, sandColor: sand } = o, crest = dunes(width), rnd = randomFrom(width + 1), things = layout(width), vents = [], front = height - bed;
   let n = 0;
-  const id = () => `dc-${n++}`;
-  const row = key => {
-    if (!scene[key]) return '';
-    const [scale, haze, dune] = ROWS[key], names = scene[key].split(' '), at = spread(names, scale, width, rnd);
-    return names.map((name, i) => {
-      const [, , depth, size, draw] = THINGS[name], x = f1(at[i]);
-      const surface = key === 'front' ? floor.y(3, x) + 4 + rnd() * 6 : floor.y(dune, x) + depth * scale;
-      if (VENTS[name]) vents.push([f1(x + VENTS[name][0] * scale), f1(surface + VENTS[name][1] * scale)]);
-      return D.place(x, surface, f1(size * scale * 100) / 100, sink(later(draw(id, o), rnd() * 9), water, haze));
-    }).join('');
+  const id = () => `dc-${n++}`, draw = (name, x, y, scale, haze) => D.place(f1(x), y, f1(THINGS[name][4] * scale * 100) / 100, sink(later(THINGS[name][5](id, o), rnd() * 9), water, haze));
+  const row = key => things.filter(t => t.row === key).map(({ name, x, y, scale }) => {
+    if (VENTS[name]) vents.push([f1(x + VENTS[name][0] * scale), f1(bed + y + VENTS[name][1] * scale)]);
+    return draw(name, x, bed + y, scale, ROWS[key][1]);
+  }).join('');
+  const dune = (y, tone, haze = 0) => {
+    let d = `M0 ${f1(y(0))}`;
+    for (let x = 16; x < width + 16; x += 16) d += `L${x} ${f1(y(x))}`;
+    return `<path d="${d}V${f1(height + 6)}H0Z" fill="${mix(shade(sand, tone), water, haze)}"/>`;        // past the glass, or what is buried would shine through its edge
   };
-  const dune = (i, tone, haze) => `<path d="${floor.path(i)}" fill="${mix(shade(sand, tone), water, haze)}"/>`;
+  const behind = i => x => bed + crest(i, x);
+  let svg = reef(width, height, bed, water) + dune(behind(0), -58, .4) + row('far') + dune(behind(1), -46, .1) + row('mid') + dune(behind(2), -17) + row('main') + dune(behind(3), 10);
 
-  // grains in the front dune, packed into two paths (one per opacity)
-  const d = ['', ''];
-  for (let i = 0; i < Math.round(width * .17); i++) {
-    const x = rnd() * width, top = floor.y(3, x) + 4, y = top + rnd() * (height - 3 - top), r = f1(.5 + rnd() * 1.1);
+  // the sand in front: where it is deep, long flat waves, the nearer the lighter
+  if (front > 60) [[.36, 14, 610, .9], [.68, 18, 740, 3.6]].forEach(([at, tone, long, p], i) => { svg += dune(x => bed + at * front + 4.2 * Math.sin(x / long * 2 * Math.PI + p) + 1.6 * Math.sin(x / 230 * 2 * Math.PI + 2 * p + i), tone); });
+  // ripples, and grains packed into two paths (one per opacity), which get bigger towards the glass
+  const d = ['', ''], grain = shade(sand, -40), place = () => { const x = rnd() * width, t = rnd(); return [x, lerp(bed + crest(3, x) + 5, height - 3, t), t]; };
+  for (let i = 0; i < Math.round(width * front / 420); i++) {
+    const [x, y, t] = place(), r = f1((.5 + rnd() * 1.1) * (.8 + .5 * t));
     d[i % 2] += `M${f1(x - r)} ${f1(y)}a${r} ${r} 0 1 0 ${f1(2 * r)} 0a${r} ${r} 0 1 0 ${f1(-2 * r)} 0`;
   }
-  const grain = shade(sand, -40);
-  const svg = reef(width, height, water) + dune(0, -58, .4) + row('far') + dune(1, -46, .1) + row('middle') + dune(2, -17, 0) + row('main') + dune(3, 10, 0) +
-    `<path d="${d[0]}" fill="${grain}" opacity=".45"/><path d="${d[1]}" fill="${grain}" opacity=".7"/>` + row('front');
+  const ripples = front > 60 ? Array.from({ length: Math.round(width / 62) }, () => { const [x, y, t] = place(), w = f1((9 + 9 * rnd()) * (.7 + .6 * t)); return `M${f1(x)} ${f1(Math.min(y, height - 8))}q${f1(w / 2)} ${f1(-w * .18)} ${w} 0t${w} 0`; }).join('') : '';
+  if (ripples) svg += `<path d="${ripples}" fill="none" stroke="${shade(sand, -18)}" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>`;
+  svg += `<path d="${d[0]}" fill="${grain}" opacity=".45"/><path d="${d[1]}" fill="${grain}" opacity=".7"/>`;
+
+  // pebbles and shells, where nobody walks
+  const taken = [...walked], lay = (name, x, y, scale) => {
+    const [left, right, high, low] = [...THINGS[name].slice(0, 3), 6].map(v => v * scale + 5), box = [x - left, y - high, x + right, y + low];
+    if (box[0] < 0 || box[2] > width || box[3] > height + 2 || box[1] < bed + crest(3, x) || taken.some(b => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1])) return false;
+    svg += draw(name, x, f1(y), scale, 0);
+    return taken.push(box);
+  };
+  for (const t of things) if (t.name === 'chest') lay('coins', t.x + 22, bed + 11, 1);
+  for (let i = 0, tries = 0; i < Math.round(width / 190) && tries < 400; tries++) { const [x, y, t] = place(); if (lay(LITTER[i % LITTER.length], x, y, f1((.85 + .3 * t) * 10) / 10)) i++; }
   return { svg, vents };
 }
 
-module.exports = { renderScenery, SCENES, THINGS, ROWS };
+module.exports = { renderScenery, skyline, layout, THINGS };

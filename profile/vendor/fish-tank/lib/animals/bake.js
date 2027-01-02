@@ -27,6 +27,8 @@ class Sheet {
   dots(id, points, r, { on = true, fill, ...style }) { return this.put(id, { dots: points, r, on, style: { fill: 'none', stroke: fill, width: 2 * r, cap: 'round', ...style } }); }
   /** Ovals: [[x, y, rx, ry], …], all in one path. */
   ovals(id, list, { on = true, ...style }) { return this.put(id, { ovals: list, on, style }); }
+  /** The shadow on the floor, an outline through the points P. Like all that is a `ghost`, it is no part of the animal's size. */
+  shadow(points) { return this.shape('ground', points, { fill: '#000000', opacity: .16, ghost: true }); }
   /** A small drawing that stays the same and is only moved and squeezed: circles [[x, y, r, fill, ry?], …] about a point. */
   stamp(id, [x, y], [sx, sy], circles, { on = true, turn = 0 } = {}) { return this.put(id, { stamp: circles, at: [x, y, sx, sy, turn], on, style: {} }); }
   /** A colour that runs from top to bottom (or along any line): returns the fill for it. stops: [[offset, colour, opacity?], …] */
@@ -123,11 +125,11 @@ function moving(sheets, scale, prefix, { dur, tolerance: TOLERANCE = 1.1 }) {
   return { body: body.replace(/url\(#@/g, `url(#${prefix}`), defs: definitions(sheets, k, prefix) };
 }
 
-/** What a moment covers: its box [x0, y0, x1, y1] and, if asked for, its painted area, in model units. */
-function measure(sheet, painted = true) {
+/** What a moment covers: its box [x0, y0, x1, y1] and, if asked for, its painted area, in model units; `ghosts`: with its shadow, its steam. */
+function measure(sheet, painted = true, ghosts = false) {
   const P = [], polygons = [], oval = (x, y, rx, ry) => polygons.push(Array.from({ length: 12 }, (_, i) => [x + rx * Math.cos(i * Math.PI / 6), y + ry * Math.sin(i * Math.PI / 6)]));
   for (const p of sheet.parts.values()) {
-    if (!p.on || p.style.ghost) continue;
+    if (!p.on || (p.style.ghost && !ghosts)) continue;
     if (p.ovals) p.ovals.forEach(o => oval(...o));
     else if (p.stamp) p.stamp.forEach(([x, y, r]) => oval(p.at[0] + x * p.at[2], p.at[1] + y * p.at[3], r * p.at[2], r * p.at[3]));
     else if (p.dots) p.dots.forEach(([x, y]) => oval(x, y, p.r, p.r));

@@ -6,7 +6,7 @@
 // stdin : {"fish": [{language, percentage, label, labelWidth, tip, tipLines: [name, details], tipWidth,
 //                    icon: {path, fill} | {letters} | null}, ...]   (biggest share first),
 //          "theme": {water: [top, mid, bottom], sand, pill, text, ...}, "idPrefix": "aq-dark"}
-// stdout: {"svg": "<svg width=\"800\" height=\"400\" ...>", "colors": {language: colour of its animal}}
+// stdout: {"svg": "<svg width=\"800\" height=\"485\" ...>", "height": 485, "colors": {language: colour of its animal}}
 //
 // stdin : {"which": [language, ...]}
 // stdout: {language: [name of its animal, why this one], ...}
@@ -24,8 +24,8 @@ process.stdin.on('end', () => {
     process.stdout.write(JSON.stringify(Object.fromEntries(job.which.map(language => { const { name, why } = animalOf(language); return [language, [name, why]]; }))));
     return;
   }
-  const svg = generateAquariumSVG(job.fish, { theme: job.theme || {}, idPrefix: job.idPrefix || 'aq' });
+  const { svg, height } = generateAquariumSVG(job.fish, { theme: job.theme || {}, idPrefix: job.idPrefix || 'aq' });
   const water = job.theme && job.theme.water ? job.theme.water[1] : '#0A2730';
   const colors = Object.fromEntries(job.fish.map(f => [f.language, readable(animalOf(f.language).color || colorOf(f.language), water, 1.5)]));
-  process.stdout.write(JSON.stringify({ svg: svg.replace(/\n\s*\n/g, '\n'), colors }));
+  process.stdout.write(JSON.stringify({ svg: svg.replace(/\n\s*\n/g, '\n'), height, colors }));
 });
