@@ -15,11 +15,11 @@
 | Blocked |   # | Language         | Animal               | Why this one                                                                         | Share |   Code |
 | ------- | --: | ---------------- | -------------------- | ------------------------------------------------------------------------------------ | ----: | -----: |
 | no      |   1 | Dart             | Swordfish            | pointed and fast, like a dart                                                        | 24.7% | 4.7 MB |
-| no      |   2 | Python           | Sea snake            | the two snakes of its logo                                                           | 20.9% | 4.0 MB |
+| no      |   2 | Python           | Sea snake            | the two snakes of its logo                                                           | 21.0% | 4.0 MB |
 | no      |   3 | Java             | Hermit crab in a cup | lives in a steaming cup of coffee, the Java logo                                     | 12.7% | 2.4 MB |
 | no      |   4 | C                | Crab                 | its claws are shaped like a C, and it runs sideways into every corner of the machine | 12.1% | 2.3 MB |
 | no      |   5 | JavaScript       | Boxfish              | a yellow square with a face, like the JS logo                                        |  8.7% | 1.7 MB |
-| no      |   6 | TypeScript       | Boxfish              | the same boxfish, grown up: then it turns blue, like the TS logo                     |  5.3% | 997 KB |
+| no      |   6 | TypeScript       | Boxfish              | the same boxfish, grown up: then it turns blue, like the TS logo                     |  5.2% | 997 KB |
 | no      |   7 | C++              | Lobster              | the crab's bigger relative: a C with more on top                                     |  4.6% | 877 KB |
 | no      |   8 | Kotlin           | Manta ray            | its wings fold like the corners of the K in the logo                                 |  3.2% | 608 KB |
 | no      |   9 | HTML             | Starfish             | five arms for HTML5, in the orange of its shield                                     |  1.9% | 357 KB |
